@@ -27,7 +27,10 @@ std::string upper(std::string);
 std::map<std::string, std::string> values(const std::string &);
 std::string edited(const std::string &, const std::string &, const std::string &);
 std::string link_url(const std::string &);
-// Empty for unsupported URL shapes. Identities never replace what is stored in youtube.txt.
+// Which link module a supported URL belongs to: YouTube / SoundCloud or NetEase Cloud Music.
+enum class LinkKind { none, youtube, netease };
+LinkKind link_kind(const std::string &url);
+// Empty for unsupported URL shapes. Identities never replace what is stored in youtube.txt / netease.txt.
 std::string youtube_identity(const std::string &url);
 std::string without_link(const std::string &, const std::string &);
 bool read_file(const std::filesystem::path &, std::string &);

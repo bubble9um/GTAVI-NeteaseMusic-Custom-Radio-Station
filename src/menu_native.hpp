@@ -43,12 +43,12 @@ private:
         LocalMove move;
         void cancel(){move={};}
         void load(Entries entries);
-    } files,links;
+    } files,links,netease_links;
     std::vector<NativeRow> rows;
     std::array<std::vector<const Field*>,6> pages;
     enum class Page { root, library, item, remove, value };
     Page page=Page::root;
-    bool youtube=false;
+    bool youtube=false, netease=false;   // link library open; netease picks the NetEase link list
     std::string return_id,focus_id;
     unsigned roots=0;
     void navigate(Page,std::string focus={});

@@ -10,6 +10,8 @@
 namespace fm::menu {
 static const std::string youtube_access =
     "Videos and playlists must be public or unlisted. Private links won't play.";
+static const std::string netease_access =
+    "Songs and playlists must be public. Links must be from music.163.com.";
 static const char *groups[] = {"Playback & volume", "Music sources", "World radios", "Wheel & appearance", "Controls"};
 struct Binding {
     const char *label, *key, *pad;
@@ -360,6 +362,7 @@ void Menu::open() {
     opened_at = GetTickCount64();
     data.clear();
     advanced = specific_genre = false;
+    netease = false;
     // Audio state changes asynchronously. Don't let a retry insert or remove
     // an option under the cursor mid-session. Reopening refreshes capabilities.
     opened_audio = act.audio ? act.audio() : AudioPath::game;
@@ -446,9 +449,11 @@ Menu::Rows Menu::rows() const {
         r.push_back({std::move(l), std::move(id), std::move(value), restart, std::move(pad)});
     };
     if (page == 2) {
-        add("Add copied YouTube / SoundCloud link", "add");
-        for (auto &l : act.links())
-            add(l.second,l.first,act.link_status ? act.link_status(l.first) : "");
+        add(netease ? "Add copied NetEase Cloud Music link" : "Add copied YouTube / SoundCloud link", "add");
+        const auto &list = netease ? act.netease_links : act.links;
+        const auto &status = netease ? act.netease_link_status : act.link_status;
+        if (list) for (auto &l : list())
+            add(l.second,l.first,status ? status(l.first) : "");
     }
     if (page == 9) {
         const int preset=cache_preset(original);
@@ -465,6 +470,7 @@ Menu::Rows Menu::rows() const {
         if (!advanced && group==groups[sources_tab]) {
             add("Local Files","@files");
             add("YouTube Links","@links");
+            add("NetEase Cloud Music","@netease");
         }
         if (group == "Controls") {
             auto cell = [&](const Field *f) { return f && show_field(*f, tier) ? display(*f,setting(*f)) : "-"; };
@@ -518,7 +524,8 @@ Menu::Rows Menu::rows() const {
     if (page == 6) {
         add("Keep link","keep");
         add("Remove link","remove");
-        if (act.link_status && act.link_status(url)=="Failed") add("Retry link","retry");
+        const auto &status = netease ? act.netease_link_status : act.link_status;
+        if (status && status(url)=="Failed") add("Retry link","retry");
     }
     if (page==local_confirm) {
         add("Keep file","keep");
@@ -634,7 +641,7 @@ void Menu::back() {
     if (page==2 || page==local_list) {
         const bool files=page==local_list;
         select_tab(groups[sources_tab],sources_tab);
-        index=files ? 0 : 1;
+        index=files ? 0 : (netease ? 2 : 1);
     } else if (page==local_confirm) {
         go(local_list,local_index);
     } else if (page == 6)
@@ -854,7 +861,7 @@ void Menu::choose() {
         if (message.empty()) message="Moved to removed-music. Restore it from there if needed.";
     } else if (page==2) {
         if (id == "add")
-            message = act.add();
+            message = netease ? (act.netease_add ? act.netease_add() : std::string()) : act.add();
         else {
             url = id;
             linkname = item.label;
@@ -862,8 +869,11 @@ void Menu::choose() {
             go(6);
         }
     } else if (page==6) {
-        if (id=="remove") message=act.remove(url);
-        if (id=="retry" && act.retry) message=act.retry(url);
+        if (id=="remove") message = netease ? act.netease_remove(url) : act.remove(url);
+        if (id=="retry") {
+            if (netease && act.netease_retry) message=act.netease_retry(url);
+            else if (!netease && act.retry) message=act.retry(url);
+        }
         go(2,id=="remove" ? 0 : link_index);
     } else if (page==9) {
         if (id=="@custom") { draft=original; fine=false; replace_input=true; go(5); }
@@ -874,7 +884,8 @@ void Menu::choose() {
     } else if (page==4 || page==8) {
         if (page==4) {
             if (id=="@files") { refresh_local_files(); go(local_list); return; }
-            if (id=="@links") { go(2); return; }
+            if (id=="@links") { netease=false; go(2); return; }
+            if (id=="@netease") { netease=true; go(2); return; }
         }
         if (!loaded) {
             message = "Reopen the menu to load settings first.";
@@ -963,15 +974,18 @@ View Menu::view(unsigned long long now) const {
     }
     static const char *titles[] = {"", "", "YouTube Links", "", "", "", "", "Advanced settings", ""};
     v.title = page == 4 ? group : page == 5 ? (specific_genre ? "Choose a genre" : spec->label)
-              : page == 9 ? spec->label : page == 6 ? linkname : page == 8 ? binding_title
+              : page == 9 ? spec->label
+              : page == 6 ? linkname : page == 8 ? binding_title
+              : page == 2 && netease ? "NetEase Cloud Music"
               : page == local_list ? "Local Files" : page == local_confirm ? "Delete local file?" : titles[page];
     v.detail=page==2 ? "Select a link to check its status, retry it or remove it."
              : page==4 && group==advanced_title ? "Choose a category for its advanced settings."
              : page==8 ? "Choose which device to rebind."
              : page==6 ? url : "";
-    if (page==6 && act.link_status) {
-        const auto status=act.link_status(url);
-        if (status=="Failed") v.note="Could not play this link.\n\n"+youtube_access;
+    const auto &link_status = netease ? act.netease_link_status : act.link_status;
+    if (page==6 && link_status) {
+        const auto status=link_status(url);
+        if (status=="Failed") v.note=std::string("Could not play this link.\n\n")+(netease?netease_access:youtube_access);
         else if (status=="No free slot") v.note="Remove an unused source and restart the game.";
         else v.note=status=="Ready" ? "Ready to play." : "Checking this link.";
     }

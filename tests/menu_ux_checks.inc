@@ -309,14 +309,14 @@ static int settings_flow() {
     };
     T(paint_cursor(false) && !paint_cursor(true));
     T(focus_row(m, "Shuffle"));
-    T(painted("On")); // visible beside the label, before opening an editor
+    T(painted("Off")); // visible beside the label, before opening an editor; shuffle is off by default
     int pos = m.view().selected;
     m.choose();
-    T(!m.editing() && saves == 1 && disk["shuffle"] == "0" && painted("Off"));
+    T(!m.editing() && saves == 1 && disk["shuffle"] == "1" && painted("On"));
     T(m.view().selected == pos);
     failure = "Storage is read-only";
     m.choose();
-    T(m.message == "Shuffle: "+failure && saves == 1 && painted("Off") && m.view().selected == pos);
+    T(m.message == "Shuffle: "+failure && saves == 1 && painted("On") && m.view().selected == pos);
     failure.clear();
     T(focus_row(m, "Volume") && painted("92%"));
     pos = m.view().selected;

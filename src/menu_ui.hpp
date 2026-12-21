@@ -13,11 +13,12 @@ struct Actions {
     std::function<std::string(const std::vector<SettingEdit>&)> save_batch;
     std::function<bool(std::map<std::string, std::string> &)> load;
     std::function<std::string(const Field &, const std::string &, const std::string &)> save; // empty = success
-    std::function<std::string()> folder, add, paste;
+    std::function<std::string()> folder, add, netease_add, paste;
     std::function<std::vector<std::pair<std::string,std::string>>()> local_files; // relative path, file name
     std::function<LocalMove(const std::string&)> prepare_local_move;
-    std::function<std::vector<std::pair<std::string, std::string>>()> links; // URL, label
+    std::function<std::vector<std::pair<std::string, std::string>>()> links, netease_links; // URL, label
     std::function<std::string(const std::string &)> remove, link_status, retry;
+    std::function<std::string(const std::string &)> netease_remove, netease_link_status, netease_retry;
     std::function<AudioPath()> audio;
     std::function<bool()> spotify_capture_failed, apple_capture_failed, xbox_prompts;
     // A pad binding's button names. xbox: 1 = Xbox names, 0 = PlayStation, -1 = the controller in use.
@@ -251,6 +252,7 @@ struct Menu {
     bool dragging = false;
     bool loaded = false, capture = false, replace_input = true, fine = false;
     bool advanced = false, specific_genre = false;
+    bool netease = false;   // the old test surface's link pages show NetEase links instead of YouTube's
     AudioPath opened_audio = AudioPath::game;
     bool opened_without_spotify_capture = false;
     bool opened_without_apple_capture = false;

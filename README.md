@@ -66,7 +66,7 @@ Removing a link leaves downloaded audio in the cache. The default YouTube cache 
 
 **Preload** (also under **Advanced → YouTube**) helps with big playlists, where most songs aren't saved yet and each one has to stream before it plays. When a YouTube source starts, the mod saves its upcoming songs in the background, either a number of songs or a total size (for example 500 MiB), and then goes back to saving just the next few. Songs already saved count, the preload size can't be more than the cache, and it runs once per source each game session. Each saved song is logged as `youtube: saved …` in `radio.log`, with how long it took.
 
-You can also edit `youtube.txt` while playing. Use one link per line. To name a source, put its name before the link, for example `Chill Mix=https://music.youtube.com/playlist?list=…`.
+You can also edit `youtube.txt` while playing. Use one link per line. To name a source, put its name before the link, for example `Chill Mix=https://music.youtube.com/playlist?list=…`. NetEase Cloud Music links go in `netease.txt` (see below).
 
 Only download music you're allowed to use. Check [YouTube's terms](https://www.youtube.com/static?template=terms) before using this feature.
 
@@ -80,7 +80,7 @@ SoundCloud links work like YouTube links: add them the same way (**Sources → Y
 
 ### NetEase Cloud Music (网易云音乐)
 
-NetEase links work like YouTube links: add them the same way (**Sources → YouTube Links → Add copied link**) or put them in `youtube.txt`. A `music.163.com` song or playlist becomes a source on Custom; next/previous track, shuffle and the song cache work the same as for YouTube.
+NetEase links have their own menu and file: use **Sources → NetEase Cloud Music → Add copied link**, or put them in `netease.txt`. A `music.163.com` song or playlist becomes a source on Custom; next/previous track, shuffle and the song cache work the same as for YouTube. `youtube.txt` is only for YouTube and SoundCloud links; NetEase links left in it are moved to `netease.txt` at startup.
 
 - Both `https://music.163.com/song?id=...` and `https://music.163.com/#/song?id=...` (including `y.music.163.com`) are accepted. Playlists use `.../playlist?id=...`.
 - Songs are read by the bundled yt-dlp, so availability, region locks and login/VIP restrictions follow what yt-dlp can access from your account. Some tracks may be unavailable or lower quality.
@@ -193,7 +193,7 @@ Open **Pause → Custom Radio Settings**, directly below **Settings**. There's n
 | I want to… | What to change |
 | :--- | :--- |
 | Match the other stations' volume | In **Playback**, start with Custom at **90%** and built-in stations at **100%**. With game audio, these are roughly equal. It varies by song. The two levels save separately. |
-| Play songs in order | Turn off **Playback → Shuffle** for local, YouTube, Plex and Subsonic tracks. Spotify follows if supported. The shuffle shortcut only changes the current session. |
+| Play songs in order | Shuffle is off by default, so local, YouTube, Plex and Subsonic tracks play in order. Turn on **Playback → Shuffle** for random order. Spotify follows if supported. The shuffle shortcut only changes the current session. |
 | Repeat a song | Hold **R3** on the radio wheel for 2 seconds while the song plays (**X** on Xbox, **Square** on PlayStation or `[` on keyboard with a controls preset); hold again to stop. **Playback → Repeat times** sets how many more times it plays (0 = until you stop it). Works on every source but live streams. If play / pause is also on R3, a quick press plays or pauses. |
 | Play music kept in another folder | Put a Windows shortcut to that folder in the `music` folder. Its songs play on Custom without being copied. |
 | Carry on after a restart | Turn on **Sources → Remember song position**. When the game starts again, Custom plays the song you were on, from where you left it. It works for the music folder, YouTube and SoundCloud links, Plex and Subsonic. Spotify, Apple Music and TIDAL remember on their own. |
@@ -293,7 +293,7 @@ Turn off **Custom Radio** in the launcher but leave the integrated host on. Sele
 
 Larp usually keeps its executable in `bin`. If `vodka.exe` is in the main folder, look for `plugins` right there.
 
-**Back up** `music`, `removed-music`, `radio.ini`, `youtube.txt`, `plex.txt`, `subsonic.ini`, `logo.png` and any custom theme files before moving installations.
+**Back up** `music`, `removed-music`, `radio.ini`, `youtube.txt`, `netease.txt`, `plex.txt`, `subsonic.ini`, `logo.png` and any custom theme files before moving installations.
 
 <details>
 <summary>Free up space or reset saved playback</summary>
@@ -316,7 +316,7 @@ Close the game and choose **[2] Uninstall** on the **first** installer screen. A
 
 Install [VISE](https://github.com/letilav0/VISE/releases/latest) first. For a new installation, copy the extracted `plugins` folder next to the runner EXE. Remove any old `gta6-fm.asi` before starting. The new radio won't load alongside it.
 
-To update, replace `gta6-custom-radio.asi` in `plugins` and both `custom-index.lsix` and `dj-index.lsix` in the radio folder. Copy `fonts` and `radio-menu-theme` without overwriting personal files. Keep your own `radio.ini` and `youtube.txt`.
+To update, replace `gta6-custom-radio.asi` in `plugins` and both `custom-index.lsix` and `dj-index.lsix` in the radio folder. Copy `fonts` and `radio-menu-theme` without overwriting personal files. Keep your own `radio.ini`, `youtube.txt` and `netease.txt`.
 
 To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 
@@ -324,7 +324,7 @@ To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 
 ## FAQ
 
-**Can I add music while playing?** Yes. Add files to `music` or links under **Sources → YouTube Links**. Plex and Subsonic configuration changes need a restart.
+**Can I add music while playing?** Yes. Add files to `music` or links under **Sources → YouTube Links** or **Sources → NetEase Cloud Music**. Plex and Subsonic configuration changes need a restart.
 
 **Can I use Spotify Free?** Yes. The mod doesn't require Premium. Ads and [Spotify's playback rules](https://support.spotify.com/us/article/shuffle-play/) still apply.
 

@@ -139,8 +139,8 @@ static int check_native_radio(){
     const auto before_conflict=saves;
     REQUIRE(command(9,"volume") && saves==before_conflict && data["volume"]=="67");
     REQUIRE(row("volume").current==67 && data["station_name"]=="Existing");
-    data["shuffle"]="0";
-    REQUIRE(command(9,"volume") && data["shuffle"]=="1" && data["volume"]=="90");
+    data["shuffle"]="1";
+    REQUIRE(command(9,"volume") && data["shuffle"]=="0" && data["volume"]=="90");
     REQUIRE(data["station_name"]=="Existing");
     REQUIRE(ix("yes")==n.items().size() && ix("no")==n.items().size());
     const int before_reset=saves;
@@ -460,10 +460,10 @@ static int check_native_radio(){
     REQUIRE(!change("volume",50) && !command(8,"volume"));
     n.close();REQUIRE(writes==saves && music.size()==1 && links.size()==1);
     a.load=[&](auto& out){out=data;return true;};
-    data["volume"]="31";data["shuffle"]="0";data["private_test"]="keep";
+    data["volume"]="31";data["shuffle"]="1";data["private_test"]="keep";
     n.open(a);n.tab(0);
     REQUIRE(command(9,"volume") && ix("yes")==n.items().size());
-    REQUIRE(data["volume"]=="90" && data["shuffle"]=="1" && data["private_test"]=="keep");
+    REQUIRE(data["volume"]=="90" && data["shuffle"]=="0" && data["private_test"]=="keep");
     REQUIRE(moves==1 && removes==1);
     REQUIRE(!command(9,"volume") && !command(8,"volume"));
     REQUIRE(data["station_name"]=="Studio FM" && data["world_share"]=="45" && data["key_pause"]=="F5");

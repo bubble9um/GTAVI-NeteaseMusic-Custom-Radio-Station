@@ -136,7 +136,7 @@ struct Config {
     int  station_icon = -1;
     std::string custom_logo = "logo.png";   // picture in the data folder; shown as Custom's logo if it exists
     bool mute_game_radio = true;
-    bool shuffle = true;
+    bool shuffle = false;
     bool remember_position = false;   // start on the song and place you left (#94)
     int repeat_count = 1;                             // repeat (issue #57): times the song plays again; 0 = until you stop it
     bool radio_clock = true;
@@ -332,7 +332,7 @@ const char kDefaultIni[] =
     "custom_logo=logo.png\n"
     "; silence the car's own radio while Custom is on\n"
     "mute_game_radio=1\n"
-    "shuffle=1\n"
+    "shuffle=0\n"
     "; 1 = after a restart, Custom carries on with the song you were on, where you left it (music folder,\n"
     "; YouTube / SoundCloud links, Plex and Subsonic; Spotify, Apple Music and TIDAL remember on their own)\n"
     "remember_position=0\n"
@@ -478,7 +478,7 @@ const char kDefaultIni[] =
     "; point instead of the song's stereo, and gets muffled behind you, far away and through the car\n"
     "spatial_sound=1\n"
     ";\n"
-    "; YouTube / YouTube Music / SoundCloud / NetEase Cloud Music: put links in youtube.txt (one per line).\n"
+    "; YouTube / YouTube Music / SoundCloud: put links in youtube.txt; NetEase Cloud Music: netease.txt (one per line).\n"
     "; Each link becomes a music source on Custom, after Local Music; switch with the source buttons.\n"
     "; The first time, the mod downloads the tools it needs (yt-dlp, deno, ffmpeg; about 150 MB)\n"
     "; into the tools folder. 0 = don't download them (put yt-dlp.exe, deno.exe and ffmpeg.exe there yourself)\n"
@@ -927,14 +927,26 @@ std::string utf8_cut(const std::string& s, int max_chars)
 }
 
 const char kDefaultYoutube[] =
-    "# GTA6 Custom Radio - YouTube / YouTube Music / SoundCloud / NetEase Cloud Music links\n"
+    "# GTA6 Custom Radio - YouTube / YouTube Music / SoundCloud links\n"
     "#\n"
-    "# One link per line: a playlist, an album or a single song. YouTube Music links work too, and so do\n"
-    "# SoundCloud links and music.163.com song/playlist links.\n"
+    "# One link per line: a playlist, an album or a single video/song. YouTube Music and SoundCloud\n"
+    "# links work too. NetEase Cloud Music links go in netease.txt instead.\n"
     "# Each link is a music source on the Custom station (switch with the source button shown in the\n"
     "# controls box while the radio wheel is open, or Page Down).\n"
     "# You can put a name before a link:\n"
     "#   Chill Mix=https://music.youtube.com/playlist?list=...\n"
+    "# Lines starting with # are ignored. Changes count while the game runs: a link you put in is added\n"
+    "# and a link you take out leaves Custom, a second or two after you save the file.\n"
+    "\n";
+
+const char kDefaultNetease[] =
+    "# GTA6 Custom Radio - NetEase Cloud Music links\n"
+    "#\n"
+    "# One link per line: a song, playlist, album or artist from music.163.com.\n"
+    "# Each link is a music source on the Custom station (switch with the source button shown in the\n"
+    "# controls box while the radio wheel is open, or Page Down).\n"
+    "# You can put a name before a link:\n"
+    "#   My Mix=https://music.163.com/playlist?id=...\n"
     "# Lines starting with # are ignored. Changes count while the game runs: a link you put in is added\n"
     "# and a link you take out leaves Custom, a second or two after you save the file.\n"
     "\n";
@@ -944,7 +956,9 @@ static std::string youtube_key(const std::string &url) {
     auto canonical=fm::menu::youtube_identity(url);
     return canonical.empty() ? url : canonical;
 }
-std::vector<fm::Station> load_youtube(const std::wstring& path, bool* loaded = nullptr)
+// Reads one link file. Only links belonging to `kind` are accepted, so youtube.txt and netease.txt
+// can never load each other's links even when one was edited by hand.
+std::vector<fm::Station> load_links(const std::wstring& path, fm::menu::LinkKind kind, bool* loaded = nullptr)
 {
     std::vector<fm::Station> out;
     std::string text;
@@ -958,16 +972,25 @@ std::vector<fm::Station> load_youtube(const std::wstring& path, bool* loaded = n
         const size_t h = line.find("http");
         if (h == std::string::npos) return;
         std::string url = fm::menu::link_url(line.substr(h));
-        if (url.empty() || !seen.insert(youtube_key(url)).second) return;
+        if (url.empty() || fm::menu::link_kind(url) != kind || !seen.insert(youtube_key(url)).second) return;
         std::string name = h > 0 ? trim(line.substr(0, h)) : std::string();
         if (!name.empty() && name.back() == '=') name = trim(name.substr(0, name.size() - 1));
         fm::Station s;
         s.name = widen(name);
         s.url = url;
         s.youtube = true;
+        s.kind = kind == fm::menu::LinkKind::netease ? fm::SourceKind::netease : fm::SourceKind::youtube;
         out.push_back(std::move(s));
     });
     return out;
+}
+std::vector<fm::Station> load_youtube(const std::wstring& path, bool* loaded = nullptr)
+{
+    return load_links(path, fm::menu::LinkKind::youtube, loaded);
+}
+std::vector<fm::Station> load_netease(const std::wstring& path, bool* loaded = nullptr)
+{
+    return load_links(path, fm::menu::LinkKind::netease, loaded);
 }
 
 const char kDefaultPlex[] =
@@ -2015,19 +2038,33 @@ void set_vehicle_radio_volume(const vise::game::NativeInvoker& inv, const vise::
     }
 }
 
-// ---- YouTube links: youtube.txt, also edited while the game runs ----------------------------------
-std::vector<std::string> g_yt_known;   // links on Custom (in youtube.txt)
-struct YtAdded {
-    std::string url, name;
-    std::vector<fm::YtTrack> tracks;
-    unsigned long long ticket = 0;
+// ---- Link sources: youtube.txt and netease.txt are two modules with their own watcher/menu -----
+// Both use yt-dlp, ffmpeg and the shared downloader; only the link file, source kind, menu list and
+// statuses are separate. Playback stays one RadioEngine with lazily added Stations.
+struct LinkModule {
+    const char* name;              // log prefix: "youtube" / "netease"
+    const char* label;             // fallback source name / UI note
+    const wchar_t* file;           // youtube.txt / netease.txt
+    fm::SourceKind kind;
+    fm::menu::LinkKind url_kind;
+    std::vector<std::string> known;   // links on Custom (in the file)
+    struct Added {
+        std::string url, name;
+        std::vector<fm::YtTrack> tracks;
+        unsigned long long ticket = 0;
+    };
+    std::mutex added_mu;
+    std::vector<Added> added;      // read by the downloader thread, added to Custom on the next tick
+    std::unordered_set<std::string> failed;   // tick-owned: failed before an engine slot existed
+    std::map<std::string, unsigned long long> tickets;
+    std::map<std::string, int> station;       // link -> its source on Custom (also once taken off)
+    unsigned long long txt_time = 0;          // last write time of the link file, to see edits
+    unsigned long long txt_check = 0;
+    int reading = 0;                          // links being read
 };
-std::unordered_set<std::string> g_yt_failed; // tick-owned: resolution failed before an engine slot existed
-unsigned long long g_yt_ticket = 0;
-std::map<std::string, unsigned long long> g_yt_tickets;
-std::map<std::string, int> g_yt_station;   // link -> its source on Custom (also once taken off)
-unsigned long long g_yt_txt_time = 0;      // youtube.txt's last write time, to see edits
-unsigned long long g_yt_txt_check = 0;
+LinkModule g_yt_mod{"youtube", "YouTube", L"youtube.txt", fm::SourceKind::youtube, fm::menu::LinkKind::youtube};
+LinkModule g_ne_mod{"netease", "NetEase", L"netease.txt", fm::SourceKind::netease, fm::menu::LinkKind::netease};
+unsigned long long g_yt_ticket = 0;           // one ticket counter for both modules
 
 unsigned long long file_time(const std::wstring& path)
 {
@@ -2035,9 +2072,6 @@ unsigned long long file_time(const std::wstring& path)
     if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fa)) return 0;
     return (unsigned long long)fa.ftLastWriteTime.dwHighDateTime << 32 | fa.ftLastWriteTime.dwLowDateTime;
 }
-std::mutex g_yt_added_mu;
-std::vector<YtAdded> g_yt_added;       // read by the YouTube thread, added to Custom on the next tick
-int g_yt_reading = 0;                  // links being read
 
 static int g_spotify_station = -1; // tick-owned, retained when hidden; never identify by display name
 static int g_apple_station = -1;   // tick-owned, retained when hidden; never identify by display name
@@ -2061,10 +2095,78 @@ fm::YtConfig yt_config()
     return yc;
 }
 
-static std::string youtube_status(const std::string &key) {
-    if (g_yt_tickets.count(key)) return "Checking";
-    if (g_yt_failed.count(key)) return "Failed";
-    if (auto it=g_yt_station.find(key);it!=g_yt_station.end()) {
+static bool write_text_file(const std::wstring& path, const std::string& text)
+{
+    const std::wstring tmp = path + L".tmp-" + std::to_wstring(GetCurrentProcessId());
+    FILE* f = _wfopen(tmp.c_str(), L"wb");
+    if (!f) return false;
+    const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size() && fflush(f) == 0;
+    fclose(f);
+    if (!ok) { DeleteFileW(tmp.c_str()); return false; }
+    if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) { DeleteFileW(tmp.c_str()); return false; }
+    return true;
+}
+
+// Moves NetEase links found in youtube.txt to netease.txt, keeping their names and all other lines.
+// Runs at startup and whenever youtube.txt changes while the game runs. Returns false on an I/O error
+// so the watcher can retry; *changed tells the caller whether either file was rewritten.
+static bool migrate_netease_links(const std::wstring& dir, bool* changed = nullptr)
+{
+    if (changed) *changed = false;
+    const std::wstring yt_path = dir + L"\\youtube.txt";
+    const std::wstring ne_path = dir + L"\\netease.txt";
+    std::string yt;
+    if (!read_text(yt_path, yt)) return true;   // nothing to migrate
+    std::string kept;
+    std::vector<std::string> moved_lines;
+    size_t pos = 0, moved_count = 0;
+    while (pos < yt.size()) {
+        const size_t nl = yt.find('\n', pos);
+        const size_t end = nl == std::string::npos ? yt.size() : nl;
+        std::string line = yt.substr(pos, end - pos);
+        std::string clean = line;
+        if (!clean.empty() && clean.back() == '\r') clean.pop_back();
+        std::string url = fm::menu::link_url(clean);
+        const bool is_ne = !url.empty() && fm::menu::link_kind(url) == fm::menu::LinkKind::netease &&
+                           !fm::menu::youtube_identity(url).empty();
+        if (is_ne) {
+            if (!clean.empty() && clean.rfind("\xef\xbb\xbf", 0) == 0) clean.erase(0, 3);
+            moved_lines.push_back(clean);
+            ++moved_count;
+        } else {
+            kept.append(yt, pos, (nl == std::string::npos ? yt.size() : nl + 1) - pos);
+        }
+        if (nl == std::string::npos) break;
+        pos = nl + 1;
+    }
+    if (!moved_count) return true;
+    std::string ne_before;
+    const bool have_ne = read_text(ne_path, ne_before);
+    if (!have_ne) ne_before = kDefaultNetease;
+    std::unordered_set<std::string> have;
+    for_each_line(ne_before, [&](const std::string& raw) {
+        const auto u = fm::menu::link_url(raw);
+        if (!u.empty() && fm::menu::link_kind(u) == fm::menu::LinkKind::netease) have.insert(youtube_key(u));
+    });
+    std::string ne_after = ne_before;
+    const std::string ne_eol = ne_after.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    for (const auto& line : moved_lines) {
+        const auto u = fm::menu::link_url(line);
+        if (!have.insert(youtube_key(u)).second) continue;
+        if (!ne_after.empty() && ne_after.back() != '\n') ne_after += ne_eol;
+        ne_after += line + ne_eol;
+    }
+    if ((!have_ne || ne_after != ne_before) && !write_text_file(ne_path, ne_after)) return false;
+    if (!write_text_file(yt_path, kept)) return false;
+    if (changed) *changed = true;
+    logf("custom-radio: moved %zu NetEase link(s) from youtube.txt to netease.txt", moved_count);
+    return true;
+}
+
+static std::string link_status(LinkModule& m, const std::string& key) {
+    if (m.tickets.count(key)) return "Checking";
+    if (m.failed.count(key)) return "Failed";
+    if (auto it=m.station.find(key); it!=m.station.end()) {
         if (g_engine.station_off(it->second)) return "Checking";
         switch(g_engine.track_list_state(it->second)) {
         case 1: return "Ready"; case 2: return "Failed"; default: return "Checking";
@@ -2072,101 +2174,109 @@ static std::string youtube_status(const std::string &key) {
     }
     return can_add_nonlocal_source() ? "Checking" : "No free slot";
 }
-static void queue_youtube_read(const fm::Station &s,bool retry_tools=false) {
+static std::string youtube_status(const std::string &key) { return link_status(g_yt_mod, key); }
+static std::string netease_status(const std::string &key) { return link_status(g_ne_mod, key); }
+
+static void queue_link_read(LinkModule& m, const fm::Station &s, bool retry_tools=false) {
     const auto key=youtube_key(s.url);
-    if (g_yt_tickets.count(key)) return;
+    if (m.tickets.count(key)) return;
     if (!fm::yt_started()) fm::yt_start(&logf,yt_config(),{},[](int,std::vector<fm::YtTrack>){});
-    ++g_yt_reading;
-    const auto ticket=g_yt_tickets[key]=++g_yt_ticket;
+    ++m.reading;
+    const auto ticket=m.tickets[key]=++g_yt_ticket;
     const auto given=narrow(s.name);
-    fm::yt_add(s.url,[key,given,ticket](std::vector<fm::YtTrack> tracks,std::string name) {
-        std::lock_guard<std::mutex> lk(g_yt_added_mu);
-        g_yt_added.push_back({key,given.empty() ? std::move(name) : given,std::move(tracks),ticket});
+    fm::yt_add(s.url,[&m,key,given,ticket](std::vector<fm::YtTrack> tracks,std::string name) {
+        std::lock_guard<std::mutex> lk(m.added_mu);
+        m.added.push_back({key,given.empty() ? std::move(name) : given,std::move(tracks),ticket});
     },retry_tools);
 }
+
 // On the game tick: links read since the last tick become music sources.
-void take_added_youtube()
+static void take_added_links(LinkModule& m)
 {
-    std::vector<YtAdded> done;
+    std::vector<LinkModule::Added> done;
     {
-        std::lock_guard<std::mutex> lk(g_yt_added_mu);
-        done.swap(g_yt_added);
+        std::lock_guard<std::mutex> lk(m.added_mu);
+        done.swap(m.added);
     }
     for (auto& a : done) {
-        --g_yt_reading;
-        const auto request = g_yt_tickets.find(a.url);
-        if (request == g_yt_tickets.end() || request->second != a.ticket) continue;
-        g_yt_tickets.erase(request);
+        --m.reading;
+        const auto request = m.tickets.find(a.url);
+        if (request == m.tickets.end() || request->second != a.ticket) continue;
+        m.tickets.erase(request);
         if (a.tracks.empty()) {
-            g_yt_failed.insert(a.url);
-            note("That YouTube link didn't work (private, removed, or not a video / playlist)");
+            m.failed.insert(a.url);
+            if (m.url_kind == fm::menu::LinkKind::netease)
+                note("That NetEase Cloud Music link didn't work (private, removed, or not a song / playlist)");
+            else
+                note("That YouTube link didn't work (private, removed, or not a video / playlist)");
             continue;
         }
-        g_yt_failed.erase(a.url);
-        if (auto it=g_yt_station.find(a.url);it!=g_yt_station.end()) {
+        m.failed.erase(a.url);
+        if (auto it=m.station.find(a.url);it!=m.station.end()) {
             g_engine.set_tracks(it->second,std::move(a.tracks)); // retry of a failed startup source
             continue;
         }
         fm::Station s;
-        s.name = widen(a.name.empty() ? "YouTube " + std::to_string(g_yt_known.size()) : a.name);
+        s.name = widen(a.name.empty() ? std::string(m.label) + " " + std::to_string(m.known.size()) : a.name);
         s.url = a.url;
         s.youtube = true;
+        s.kind = m.kind;
         const int i = can_add_nonlocal_source() ? g_engine.add_station(s) : -1;
         if (i < 0) {
-            note("Saved in youtube.txt. Restart after removing unused sources to free a slot.");
+            note(std::string("Saved in ") + narrow(m.file) + ". Restart after removing unused sources to free a slot.");
             continue;
         }
         const size_t n = a.tracks.size();
         source_ids[i]=youtube_id(a.url);
-        g_yt_station[a.url] = i;
+        m.station[a.url] = i;
         g_engine.set_tracks(i, std::move(a.tracks));
         note("Added to Custom: " + narrow(s.name) + " (" + std::to_string(n) + (n == 1 ? " song)" : " songs)"));
     }
 }
 
-// youtube.txt edited while the game runs: a link taken out takes its source off Custom, a link put in
+// A link file edited while the game runs: a link taken out takes its source off Custom, a link put in
 // is read and added (a link taken off earlier comes back as it was).
-bool reload_youtube_txt()
+static bool reload_link_txt(LinkModule& m)
 {
-    const std::wstring path = g_data_dir + L"\\youtube.txt";
+    const std::wstring path = g_data_dir + L"\\" + m.file;
     bool loaded = false;
-    std::vector<fm::Station> list = load_youtube(path, &loaded);
+    std::vector<fm::Station> list = load_links(path, m.url_kind, &loaded);
     if (!loaded) return false; // a temporary sharing failure is not an empty list
     const int previously_playing = g_engine.station_index();
     std::vector<std::string> now;
     for (const auto& s : list) now.push_back(youtube_key(s.url));
-    for (size_t k = 0; k < g_yt_known.size();) {
-        const std::string url = g_yt_known[k];
+    for (size_t k = 0; k < m.known.size();) {
+        const std::string url = m.known[k];
         if (std::find(now.begin(), now.end(), url) != now.end()) { ++k; continue; }
-        g_yt_tickets.erase(url);
-        g_yt_failed.erase(url);
-        g_yt_known.erase(g_yt_known.begin() + k);
-        if (const auto it = g_yt_station.find(url); it != g_yt_station.end()) {
+        m.tickets.erase(url);
+        m.failed.erase(url);
+        m.known.erase(m.known.begin() + k);
+        if (const auto it = m.station.find(url); it != m.station.end()) {
             if (!g_has_local && !g_engine.station_off(it->second) && g_engine.visible_count() == 1)
                 g_has_local = g_engine.add_station({L"Local Music", ""}) >= 0;
             const std::string name = narrow(g_engine.station_name(it->second));
             g_engine.set_station_off(it->second, true);
             note("Removed from Custom: " + name);
-            logf("youtube: '%s' was taken out of youtube.txt, so it's off Custom", name.c_str());
+            logf("%s: '%s' was taken out of %s, so it's off Custom", m.name, name.c_str(), narrow(m.file).c_str());
         }
     }
     for (const auto& s : list) {
         const auto key=youtube_key(s.url);
-        if (std::find(g_yt_known.begin(),g_yt_known.end(),key)!=g_yt_known.end()) continue;
-        g_yt_known.push_back(key);
-        if (const auto it = g_yt_station.find(key); it != g_yt_station.end()) {
+        if (std::find(m.known.begin(),m.known.end(),key)!=m.known.end()) continue;
+        m.known.push_back(key);
+        if (const auto it = m.station.find(key); it != m.station.end()) {
             g_engine.set_station_off(it->second, false);
             const std::string name = narrow(g_engine.station_name(it->second));
             note("Back on Custom: " + name);
-            logf("youtube: '%s' is back in youtube.txt, so it's on Custom again", name.c_str());
+            logf("%s: '%s' is back in %s, so it's on Custom again", m.name, name.c_str(), narrow(m.file).c_str());
             continue;
         }
         if (!can_add_nonlocal_source()) {
-            note("Saved in youtube.txt. Restart after removing unused sources to free a slot.");
+            note(std::string("Saved in ") + narrow(m.file) + ". Restart after removing unused sources to free a slot.");
             continue;
         }
-        note("Reading the new link in youtube.txt...");
-        queue_youtube_read(s);
+        note(std::string("Reading the new link in ") + narrow(m.file) + "...");
+        queue_link_read(m, s);
     }
     if (g_engine.station_index() != previously_playing) {
         remember_source();
@@ -2178,16 +2288,35 @@ bool reload_youtube_txt()
     }
     return true;
 }
+bool reload_youtube_txt() { return reload_link_txt(g_yt_mod); }
+bool reload_netease_txt() { return reload_link_txt(g_ne_mod); }
 
-void check_youtube_txt()
+static void check_link_txt(LinkModule& m)
 {
     const unsigned long long now = GetTickCount64();
-    if (now < g_yt_txt_check || g_data_dir.empty()) return;
-    g_yt_txt_check = now + 1000;
-    const unsigned long long t = file_time(g_data_dir + L"\\youtube.txt");
-    if (!t || t == g_yt_txt_time) return;
-    if (reload_youtube_txt()) g_yt_txt_time = t;
+    if (now < m.txt_check || g_data_dir.empty()) return;
+    m.txt_check = now + 1000;
+    if (&m == &g_yt_mod) {
+        const unsigned long long yt = file_time(g_data_dir + L"\\youtube.txt");
+        if (yt && yt != m.txt_time) {
+            bool changed = false;
+            if (!migrate_netease_links(g_data_dir, &changed)) return;   // retry next tick
+            if (changed) {
+                m.txt_time = 0;
+                g_ne_mod.txt_time = 0;
+                g_ne_mod.txt_check = 0;
+            }
+        }
+    }
+    const unsigned long long t = file_time(g_data_dir + L"\\" + m.file);
+    if (!t || t == m.txt_time) return;
+    if (reload_link_txt(m)) m.txt_time = t;
 }
+void check_youtube_txt() { check_link_txt(g_yt_mod); }
+void check_netease_txt() { check_link_txt(g_ne_mod); }
+void take_added_youtube() { take_added_links(g_yt_mod); }
+void take_added_netease() { take_added_links(g_ne_mod); }
+
 
 // ---- lists read from a music server (Plex, Subsonic): songs of a source, or a new source ("*") -------
 struct ServerList {
@@ -2235,6 +2364,7 @@ void take_server_lists()
         s.name = widen(a.name.empty() ? std::string("Playlist") : a.name);
         s.url = std::string(a.server) + ":" + a.name;
         s.youtube = true;
+        s.kind = std::string(a.server) == "plex" ? fm::SourceKind::plex : fm::SourceKind::subsonic;
         const int i = can_add_nonlocal_source() ? g_engine.add_station(s) : -1;
         if (i < 0) {
             if (!g_server_full_told) logf("%s: Custom has as many music sources as it can take; '%s' and later ones left out", a.server, a.name.c_str());
@@ -2465,6 +2595,8 @@ void VISE_CALL on_tick(void*, double dt)
                            (!pad_repeat_on_hold && pad_combo(g_cfg.pad_repeat))) && input;
     check_youtube_txt();
     take_added_youtube();
+    check_netease_txt();
+    take_added_netease();
     take_server_lists();
     static double s_remember = 10.0;
     if ((s_remember -= dt) <= 0.0) { s_remember = 10.0; if (g_active) remember_position(false); }
@@ -3232,11 +3364,28 @@ void VISE_CALL on_tick(void*, double dt)
     const bool heard = g_game_sound && !in_vehicle &&
         (g_custom_speaker_near || ((left_car || world_mix_on) && fm::game_audio_custom_heard(1500)));
     static bool s_call = false;
+    static bool s_call_raw = false;          // the last reading of VISE's call screen, before the timeout
+    static bool s_call_stale = false;        // it stayed "connected" too long: ignore it until it clears
+    static unsigned long long s_call_since = 0;
     static double s_call_check = 0.0;
     s_call_check -= dt;
     if (s_call_check <= 0.0) {
         s_call_check = 0.25;
-        const bool call = phone_call_connected();
+        const bool raw = phone_call_connected();
+        const unsigned long long now_ms = GetTickCount64();
+        if (raw && !s_call_raw) s_call_since = now_ms;
+        if (!raw) s_call_stale = false;
+        s_call_raw = raw;
+        // VISE's call screen can stay registered (and "on call") after the call ended, which used to hold
+        // Custom paused for the rest of the session (no song or source changes any more). No call lasts
+        // this long, so carry on until the signal clears; the next call starts the count again.
+        constexpr unsigned long long kCallStuckMs = 5ULL * 60 * 1000;
+        if (raw && !s_call_stale && s_call_since && now_ms - s_call_since > kCallStuckMs) {
+            s_call_stale = true;
+            logf("custom-radio: phone call stayed connected for %llu s; assuming it is over until the call screen clears",
+                 (now_ms - s_call_since) / 1000);
+        }
+        const bool call = raw && !s_call_stale;
         if (call != s_call) logf("custom-radio: phone call %s", call ? "connected: Custom pauses" : "over: Custom carries on");
         s_call = call;
     }
@@ -3497,6 +3646,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         fm::Station sp;
         sp.name = L"Spotify";
         sp.media = 1;
+        sp.kind = fm::SourceKind::media;
         stations.push_back(std::move(sp));
     }
     g_apple_station = -1;
@@ -3505,6 +3655,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         fm::Station am;
         am.name = L"Apple Music";
         am.media = 2;
+        am.kind = fm::SourceKind::media;
         stations.push_back(std::move(am));
     }
     g_tidal_station = -1;
@@ -3513,24 +3664,39 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         fm::Station td;
         td.name = L"TIDAL";
         td.media = 3;
+        td.kind = fm::SourceKind::media;
         stations.push_back(std::move(td));
     }
     write_text_if_missing(dir + L"\\youtube.txt", kDefaultYoutube);
-    std::vector<std::string> yt_urls;
-    std::vector<int> yt_station;
+    write_text_if_missing(dir + L"\\netease.txt", kDefaultNetease);
+    // Older installs kept NetEase links in youtube.txt: move them to their own file before loading.
+    const bool links_migrated = migrate_netease_links(dir);
+    std::vector<std::string> yt_urls, ne_urls;
+    std::vector<int> yt_station, ne_station;
     g_data_dir = dir;
     g_lyrics.start(&logf, dir);
     g_cover.start(&logf);
-    g_yt_txt_time = file_time(dir + L"\\youtube.txt");
+    g_yt_mod.txt_time = links_migrated ? file_time(dir + L"\\youtube.txt") : 0;
+    g_ne_mod.txt_time = links_migrated ? file_time(dir + L"\\netease.txt") : 0;
     const auto startup_source_limit = library_slot_limit();
     for (auto& s : load_youtube(dir + L"\\youtube.txt")) {
         if (stations.size() >= startup_source_limit) break;
         if (s.name.empty()) s.name = widen("YouTube " + std::to_string(yt_urls.size() + 1));
         const auto key=youtube_key(s.url);
-        g_yt_known.push_back(key);
-        g_yt_station[key] = (int)stations.size();
+        g_yt_mod.known.push_back(key);
+        g_yt_mod.station[key] = (int)stations.size();
         yt_station.push_back((int)stations.size());
         yt_urls.push_back(s.url);
+        stations.push_back(std::move(s));
+    }
+    for (auto& s : load_netease(dir + L"\\netease.txt")) {
+        if (stations.size() >= startup_source_limit) break;
+        if (s.name.empty()) s.name = widen("NetEase " + std::to_string(ne_urls.size() + 1));
+        const auto key=youtube_key(s.url);
+        g_ne_mod.known.push_back(key);
+        g_ne_mod.station[key] = (int)stations.size();
+        ne_station.push_back((int)stations.size());
+        ne_urls.push_back(s.url);
         stations.push_back(std::move(s));
     }
     // Plex: a source for each playlist named in plex.txt (and "library"); "*" adds the server's playlists
@@ -3556,6 +3722,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             s.name = widen(lw == "library" ? std::string("Plex Library") : w);
             s.url = "plex:" + w;
             s.youtube = true;   // songs come in a list, like a YouTube playlist's
+            s.kind = fm::SourceKind::plex;
             plex_station.push_back((int)stations.size());
             stations.push_back(std::move(s));
         }
@@ -3580,6 +3747,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             s.name = widen(w.name);
             s.url = "subsonic:" + (w.key.empty() ? "name:" + w.name : w.key);
             s.youtube = true;   // songs come in a list, like a YouTube playlist's
+            s.kind = fm::SourceKind::subsonic;
             subsonic_station.push_back((int)stations.size());
             stations.push_back(std::move(s));
         }
@@ -3668,9 +3836,13 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         fm::spotcap_set_apple_boost_db(g_cfg.apple_music_boost);
         fm::game_feed_set_boost_db(g_cfg.music_boost);
     }
-    if (!yt_urls.empty()) {
-        fm::yt_start(&logf, yt_config(), yt_urls, [yt_station](int i, std::vector<fm::YtTrack> t) {
-            if (i >= 0 && i < (int)yt_station.size()) g_engine.set_tracks(yt_station[i], std::move(t));
+    if (!yt_urls.empty() || !ne_urls.empty()) {
+        std::vector<std::string> all_urls = yt_urls;
+        all_urls.insert(all_urls.end(), ne_urls.begin(), ne_urls.end());
+        std::vector<int> all_station = yt_station;
+        all_station.insert(all_station.end(), ne_station.begin(), ne_station.end());
+        fm::yt_start(&logf, yt_config(), std::move(all_urls), [all_station](int i, std::vector<fm::YtTrack> t) {
+            if (i >= 0 && i < (int)all_station.size()) g_engine.set_tracks(all_station[i], std::move(t));
         });
     }
     if (plex.on()) {

@@ -1154,9 +1154,13 @@ void RadioEngine::worker()
             continue;
         }
 
-        if (!playing_ || GetTickCount64() - hb_ms_.load() > 300) {
+        // Paused (a phone call, the pause key, the radio off, out of the car): the source and song choices
+        // still go through below, so switching source or skipping a song works and the HUD follows even
+        // while no sound is played. Only the sound waits (see the paused branch after the source is chosen).
+        const bool paused_here = !playing_ || GetTickCount64() - hb_ms_.load() > 300;
+        // A live stream can't pause: it stays closed while paused and connects again on resume.
+        if (paused_here && is_stream(station_.load())) {
             if (was_playing) { out.pause(); paused_since = std::chrono::steady_clock::now(); was_playing = false; }
-            // Live streams can't really pause: drop the connection after 3 s and reconnect on resume.
             if (src && is_stream(src_station) &&
                 std::chrono::steady_clock::now() - paused_since > std::chrono::seconds(3)) {
                 src.reset();
@@ -1438,6 +1442,13 @@ void RadioEngine::worker()
                 Sleep(1000);
                 continue;
             }
+        }
+
+        // Paused: the song/source chosen above is already open and shown; hold its sound until playback resumes.
+        if (paused_here) {
+            if (was_playing) { out.pause(); paused_since = std::chrono::steady_clock::now(); was_playing = false; }
+            Sleep(30);
+            continue;
         }
 
         // A YouTube song still starting: check again shortly, so switching station still works at once.

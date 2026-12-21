@@ -201,6 +201,21 @@ std::string link_url(const std::string &line) {
         return {};
     return url;
 }
+LinkKind link_kind(const std::string &url) {
+    const auto u = link_url(url);
+    if (u.empty()) return LinkKind::none;
+    const auto start = u.find("://") + 3;
+    const auto slash = u.find('/', start);
+    const auto host = lower(u.substr(start, (slash == u.npos ? u.size() : slash) - start));
+    if (host == "music.163.com" || host == "www.music.163.com" || host == "y.music.163.com")
+        return LinkKind::netease;
+    if (host == "youtube.com" || host == "www.youtube.com" || host == "music.youtube.com" ||
+        host == "m.youtube.com" || host == "youtu.be" || host == "www.youtu.be" ||
+        host == "soundcloud.com" || host == "www.soundcloud.com" || host == "m.soundcloud.com" ||
+        host == "on.soundcloud.com")
+        return LinkKind::youtube;
+    return LinkKind::none;
+}
 std::string youtube_identity(const std::string &url) {
     if (url.empty() || link_url(url)!=url) return {};
     const auto start=url.find("://")+3, slash=url.find('/',start);

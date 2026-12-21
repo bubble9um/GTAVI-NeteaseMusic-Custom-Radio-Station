@@ -638,7 +638,7 @@ function Copy-ModFiles([string]$src, [string]$dir, [string]$profilePath) {
     }
     # Your files: only when you don't have them yet (new settings are added to radio.ini by the mod itself).
     $kept = @()
-    foreach ($f in @('radio.ini', 'youtube.txt')) {
+    foreach ($f in @('radio.ini', 'youtube.txt', 'netease.txt')) {
         $s = Join-Path $srcData $f
         $d = Join-Path $data $f
         if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { continue }
@@ -650,7 +650,7 @@ function Copy-ModFiles([string]$src, [string]$dir, [string]$profilePath) {
         $note = Join-Path $srcData 'music\put your music here.txt'
         if (Test-Path -LiteralPath $note -PathType Leaf) { Copy-Item -LiteralPath $note -Destination $music }
     }
-    if ($kept.Count -gt 0) { Write-Ok ("Kept your " + ($kept -join ' and ') + '; your music, logo and YouTube cache are untouched') }
+    if ($kept.Count -gt 0) { Write-Ok ("Kept your " + ($kept -join ' and ') + '; your music, logo and song cache are untouched') }
 }
 
 function Install-Mod([string]$dir, [string]$profilePath) {
@@ -741,7 +741,7 @@ function Invoke-Install([string]$preselected, [switch]$SkipVise, [switch]$Kerose
     Write-Host ''
     Write-Host '  Next:' -ForegroundColor White
     Write-Host "    1. Put your music (MP3, FLAC, WAV, OGG, MP4, M4A) in:  $data\music" -ForegroundColor Gray
-    Write-Host "    2. Optional: YouTube / YouTube Music links in $data\youtube.txt" -ForegroundColor Gray
+    Write-Host "    2. Optional: YouTube / SoundCloud links in $data\youtube.txt, NetEase Cloud Music links in $data\netease.txt" -ForegroundColor Gray
     if ($mode -eq 'keep' -and !$state.Complete) {
         Write-Warn 'Install a compatible VISE runtime before starting the game.'
     } else {

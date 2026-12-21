@@ -61,8 +61,13 @@ static void apply_spotify_option(const std::string &key) {
     int &station = streaming_station(src->media);
     const int old = g_engine.station_index();
     // Preflight and append run on the same tick; no other thread can allocate source slots.
-    if (enabled && station < 0)
-        station = g_engine.add_station({src->name, "", false, src->media});
+    if (enabled && station < 0) {
+        fm::Station s;
+        s.name = src->name;
+        s.media = src->media;
+        s.kind = fm::SourceKind::media;
+        station = g_engine.add_station(std::move(s));
+    }
     if (!enabled && station >= 0 && !g_engine.station_off(station) &&
         g_engine.visible_count()==1 && !g_has_local)
         g_has_local = g_engine.add_station({L"Local Music",""}) >= 0;

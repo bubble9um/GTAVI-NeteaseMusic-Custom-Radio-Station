@@ -169,19 +169,23 @@ std::string clipboard_text() {
     return out;
 }
 
-static std::wstring menu_youtube_file() {
-    return (g_data_dir.empty() ? g_dir : g_data_dir) + L"\\youtube.txt";
+static std::wstring menu_link_file(fm::menu::LinkKind kind) {
+    const wchar_t *name = kind == fm::menu::LinkKind::netease ? L"netease.txt" : L"youtube.txt";
+    return (g_data_dir.empty() ? g_dir : g_data_dir) + L"\\" + name;
+}
+static LinkModule &link_module_for(fm::menu::LinkKind kind) {
+    return kind == fm::menu::LinkKind::netease ? g_ne_mod : g_yt_mod;
 }
 
-struct MenuYouTubeLinks {
+struct MenuLinkList {
     std::wstring path;
     unsigned long long file_version = 0;
     std::vector<fm::Station> list;
     bool dirty = true;
     unsigned long long retry_at = 0;
 
-    const std::vector<fm::Station> &load() {
-        auto next = menu_youtube_file();
+    const std::vector<fm::Station> &load(fm::menu::LinkKind kind) {
+        auto next = menu_link_file(kind);
         // Same change counter as the upstream watcher. A sharing failure is not an empty list.
         if (path != next) {
             path = std::move(next);
@@ -189,13 +193,14 @@ struct MenuYouTubeLinks {
             dirty = true;
             retry_at = 0;
         }
+        const auto &m = link_module_for(kind);
         const auto now = GetTickCount64();
-        if ((dirty || file_version != g_yt_txt_time) && now >= retry_at) {
+        if ((dirty || file_version != m.txt_time) && now >= retry_at) {
             bool loaded = false;
-            auto current = load_youtube(path, &loaded);
+            auto current = load_links(path, kind, &loaded);
             if (loaded) {
                 list = std::move(current);
-                file_version = g_yt_txt_time;
+                file_version = m.txt_time;
                 dirty = false;
             } else {
                 retry_at = now + 500;
@@ -204,50 +209,107 @@ struct MenuYouTubeLinks {
         return list;
     }
 };
-static MenuYouTubeLinks g_menu_youtube;
-
-// Write the file once. The same upstream watcher applies this and external edits to sources.
-static void menu_youtube_changed() {
-    g_menu_youtube.dirty = true;
-    g_menu_youtube.retry_at = 0;
-    g_yt_txt_check = 0;
-    g_yt_txt_time = 0;
+static MenuLinkList g_menu_youtube, g_menu_netease;
+static MenuLinkList &menu_link_list_for(fm::menu::LinkKind kind) {
+    return kind == fm::menu::LinkKind::netease ? g_menu_netease : g_menu_youtube;
 }
 
-std::string add_youtube_link_from_menu(const std::string &copied) {
+// Write the file once. The same upstream watcher applies this and external edits to sources.
+static void menu_link_changed(fm::menu::LinkKind kind) {
+    auto &list = menu_link_list_for(kind);
+    list.dirty = true;
+    list.retry_at = 0;
+    auto &m = link_module_for(kind);
+    m.txt_check = 0;
+    m.txt_time = 0;
+}
+
+std::string add_link_from_menu(fm::menu::LinkKind kind, const std::string &copied) {
     const auto url = fm::menu::link_url(copied);
     if (url.size()>2048 || fm::menu::youtube_identity(url).empty())
-        return "Copy a YouTube, YouTube Music, SoundCloud or NetEase Cloud Music link first.";
-    const auto path = menu_youtube_file();
+        return kind == fm::menu::LinkKind::netease
+            ? "Copy a NetEase Cloud Music song or playlist link first."
+            : "Copy a YouTube, YouTube Music or SoundCloud link first.";
+    if (fm::menu::link_kind(url) != kind)
+        return kind == fm::menu::LinkKind::netease
+            ? "That link is not from NetEase Cloud Music. Use YouTube Links for YouTube and SoundCloud links."
+            : "That is a NetEase Cloud Music link. Add it under NetEase Cloud Music instead.";
+    const auto path = menu_link_file(kind);
     std::string before, err;
     if (!fm::menu::read_file(path, before))
-        return "Could not load your YouTube links.";
+        return kind == fm::menu::LinkKind::netease ? "Could not load your NetEase links." : "Could not load your YouTube links.";
     if (fm::menu::without_link(before, url) != before)
         return "That link is already saved.";
-    if (!g_yt_station.count(youtube_key(url)) && !can_add_nonlocal_source())
+    auto &m = link_module_for(kind);
+    if (!m.station.count(youtube_key(url)) && !can_add_nonlocal_source())
         return "Source limit reached.\n\nRemove an unused source, restart the game and add the link again.";
     const char *eol = before.find('\n') == before.npos || before.find("\r\n") != before.npos ? "\r\n" : "\n";
     std::string next = before;
     if (!next.empty() && next.back() != '\n') next += eol;
     next += url + eol;
     if (!fm::menu::replace_file(path, before, next, err)) return err;
-    menu_youtube_changed();
+    menu_link_changed(kind);
     return "Link added. Checking it now.";
+}
+std::string add_youtube_link_from_menu(const std::string &copied) {
+    return add_link_from_menu(fm::menu::LinkKind::youtube, copied);
+}
+std::string add_netease_link_from_menu(const std::string &copied) {
+    return add_link_from_menu(fm::menu::LinkKind::netease, copied);
 }
 
 template<class Queue>
-std::string retry_youtube_link(const std::string &url,Queue queue) {
+std::string retry_link(fm::menu::LinkKind kind, const std::string &url, Queue queue) {
     const auto key=youtube_key(url);
     bool ok=false;
-    const auto current=load_youtube(menu_youtube_file(),&ok);
-    if (!ok) return "Could not load your YouTube links.";
+    const auto current=load_links(menu_link_file(kind),kind,&ok);
+    if (!ok) return kind == fm::menu::LinkKind::netease ? "Could not load your NetEase links." : "Could not load your YouTube links.";
     auto it=std::find_if(current.begin(),current.end(),[&](const auto &s){return youtube_key(s.url)==key;});
     if (it==current.end()) return "This link is no longer in your list.";
-    if (youtube_status(key)!="Failed") return "Only failed links need to be retried.";
-    if (!g_yt_station.count(key) && !can_add_nonlocal_source())
+    auto &m = link_module_for(kind);
+    if (link_status(m,key)!="Failed") return "Only failed links need to be retried.";
+    if (!m.station.count(key) && !can_add_nonlocal_source())
         return "Source limit reached.\n\nRemove an unused source and restart the game.";
     queue(*it);
     return "Checking the link again.";
+}
+template<class Queue>
+std::string retry_youtube_link(const std::string &url,Queue queue) {
+    return retry_link(fm::menu::LinkKind::youtube, url, queue);
+}
+template<class Queue>
+std::string retry_netease_link(const std::string &url,Queue queue) {
+    return retry_link(fm::menu::LinkKind::netease, url, queue);
+}
+
+static std::vector<std::pair<std::string, std::string>> menu_links_for(fm::menu::LinkKind kind) {
+    std::vector<std::pair<std::string, std::string>> result;
+    auto &m = link_module_for(kind);
+    for (const auto &s : menu_link_list_for(kind).load(kind)) {
+        std::string label = narrow(s.name);
+        auto found = m.station.find(youtube_key(s.url));
+        const bool active = found != m.station.end() && found->second >= 0 &&
+            found->second < (int)g_engine.station_count() && !g_engine.station_off(found->second);
+        if (active) label = narrow(g_engine.station_name(found->second));
+        if (label.empty()) label = s.url;
+        result.emplace_back(s.url, std::move(label));
+    }
+    return result;
+}
+static std::string remove_link_from_menu(fm::menu::LinkKind kind, const std::string &url) {
+    const auto path = menu_link_file(kind);
+    std::string before, err;
+    if (!fm::menu::read_file(path, before))
+        return kind == fm::menu::LinkKind::netease ? "Could not load your NetEase links." : "Could not load your YouTube links.";
+    const auto normalized = fm::menu::link_url(url);
+    if (normalized.empty())
+        return std::string("This entry can be edited directly in ") +
+               (kind == fm::menu::LinkKind::netease ? "netease.txt." : "youtube.txt.");
+    auto next = fm::menu::without_link(before, normalized);
+    if (next == before) return "This link has changed or was removed. Refresh the list.";
+    if (!fm::menu::replace_file(path, before, next, err)) return err;
+    menu_link_changed(kind);
+    return "Link removed. Downloaded music was kept.";
 }
 
 // Coalesce holds, including the wheel's first 450 ms repeat delay. Before
@@ -306,35 +368,19 @@ void setup_radio_menu() {
         auto result = ShellExecuteW(nullptr, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         return (INT_PTR)result > 32 ? "Opened your music folder." : "Could not open the music folder.";
     };
-    a.add = [] { return add_youtube_link_from_menu(clipboard_text()); };
-    a.links = [] {
-        std::vector<std::pair<std::string, std::string>> result;
-        for (const auto &s : g_menu_youtube.load()) {
-            std::string label = narrow(s.name);
-            auto found = g_yt_station.find(youtube_key(s.url));
-            const bool active = found != g_yt_station.end() && found->second >= 0 &&
-                found->second < (int)g_engine.station_count() && !g_engine.station_off(found->second);
-            if (active) label = narrow(g_engine.station_name(found->second));
-            if (label.empty()) label = s.url;
-            // load_youtube reads youtube.txt only. Plex can use the same playback machinery but is not in this list.
-            result.emplace_back(s.url, std::move(label));
-        }
-        return result;
+    a.add = [] { return add_link_from_menu(fm::menu::LinkKind::youtube, clipboard_text()); };
+    a.links = [] { return menu_links_for(fm::menu::LinkKind::youtube); };
+    a.link_status=[](const std::string &url){return link_status(g_yt_mod,youtube_key(url));};
+    a.retry=[](const std::string &url){
+        return retry_link(fm::menu::LinkKind::youtube,url,[](const fm::Station &s){queue_link_read(g_yt_mod,s,true);});
     };
-    a.link_status=[](const std::string &url){return youtube_status(youtube_key(url));};
-    a.retry=[](const std::string &url){return retry_youtube_link(url,[](const fm::Station &s){queue_youtube_read(s,true);});};
-    a.remove = [](const std::string &url) -> std::string {
-        const auto path = menu_youtube_file();
-        std::string before, err;
-        if (!fm::menu::read_file(path, before))
-            return "Could not load your YouTube links.";
-        const auto normalized = fm::menu::link_url(url);
-        if (normalized.empty()) return "This entry can be edited directly in youtube.txt.";
-        auto next = fm::menu::without_link(before, normalized);
-        if (next == before) return "This link has changed or was removed. Refresh the list.";
-        if (!fm::menu::replace_file(path, before, next, err)) return err;
-        menu_youtube_changed();
-        return "Link removed. Downloaded music was kept.";
+    a.remove = [](const std::string &url){ return remove_link_from_menu(fm::menu::LinkKind::youtube, url); };
+    a.netease_add = [] { return add_link_from_menu(fm::menu::LinkKind::netease, clipboard_text()); };
+    a.netease_links = [] { return menu_links_for(fm::menu::LinkKind::netease); };
+    a.netease_link_status=[](const std::string &url){return link_status(g_ne_mod,youtube_key(url));};
+    a.netease_retry=[](const std::string &url){
+        return retry_link(fm::menu::LinkKind::netease,url,[](const fm::Station &s){queue_link_read(g_ne_mod,s,true);});
     };
+    a.netease_remove = [](const std::string &url){ return remove_link_from_menu(fm::menu::LinkKind::netease, url); };
 }
 #include "menu_native_input.inc"

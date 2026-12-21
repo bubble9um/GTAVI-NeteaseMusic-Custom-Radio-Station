@@ -150,8 +150,9 @@ void NativePane::open(const Actions& a){
     refresh();
 }
 void NativePane::cancel(){
-    files.cancel(); links.cancel();
+    files.cancel(); links.cancel(); netease_links.cancel();
     page=Page::root;focus_id.clear();return_id.clear();
+    netease=false;
     ++edit_token;
     menu.spec=nullptr;
     menu.draft.clear();
@@ -163,7 +164,7 @@ void NativePane::cancel(){
 void NativePane::close(){
     menu.close();
     cancel();
-    files.load({});links.load({});
+    files.load({});links.load({});netease_links.load({});
     rows.clear();
     current_tab=-1;
 }
@@ -203,7 +204,8 @@ void NativePane::refresh(){
         bool modified=false;
         if(t==sources_tab){
             add(t,"Library","files.open","Local Files","Browse your songs, open the music folder or remove a song from your library.",NativeRow::action,0,1,true);
-            add(t,"Library","links.open","YouTube Links","Add or remove YouTube, YouTube Music, SoundCloud and NetEase Cloud Music links, or retry a failed link.\n\n"+youtube_access,NativeRow::action,0,1,true);
+            add(t,"Library","links.open","YouTube Links","Add or remove YouTube, YouTube Music and SoundCloud links, or retry a failed link.\n\n"+youtube_access,NativeRow::action,0,1,true);
+            add(t,"Library","netease.open","NetEase Cloud Music","Add or remove NetEase Cloud Music song or playlist links, or retry a failed link.\n\n"+netease_access,NativeRow::action,0,1,true);
         }
         for(const auto f:pages[t]){
             auto p=placement(*f);
@@ -375,9 +377,9 @@ void NativePane::navigate(Page next,std::string focus){
     page=next;focus_id=std::move(focus);++edit_token;
 }
 void NativePane::back(){
-    if(page==Page::remove){files.cancel();links.cancel();navigate(Page::item,"item.remove");}
+    if(page==Page::remove){files.cancel();links.cancel();netease_links.cancel();navigate(Page::item,"item.remove");}
     else if(page==Page::item){
-        auto& lib=youtube?links:files;
+        auto& lib=!youtube?files:netease?netease_links:links;
         navigate(Page::library,"entry."+std::to_string(lib.index));
     }else{
         auto id=return_id;
@@ -418,25 +420,30 @@ void NativePane::restore(const Field* f,std::string from){
         (f?"Default restored.":"Defaults restored for this tab.");
 }
 void NativePane::load_library(){
-    auto& lib=youtube?links:files;
+    auto& lib=!youtube?files:netease?netease_links:links;
     lib.cancel();
-    if(youtube && menu.act.links)lib.load(menu.act.links());
-    if(!youtube && menu.act.local_files)lib.load(menu.act.local_files());
+    if(youtube && netease && menu.act.netease_links)lib.load(menu.act.netease_links());
+    else if(youtube && menu.act.links)lib.load(menu.act.links());
+    else if(!youtube && menu.act.local_files)lib.load(menu.act.local_files());
     status.clear();status_due=0;
 }
 // Bound the number of live native widgets. Overflow is navigable in both directions.
 static constexpr int library_window=128;
 void NativePane::context_rows(){
     if(page==Page::value){draft_rows();return;}
-    auto& lib=youtube?links:files;
-    const std::string title=youtube?"YouTube links":"Local files";
+    auto& lib=!youtube?files:netease?netease_links:links;
+    const std::string title=!youtube?"Local files":netease?"NetEase Cloud Music":"YouTube links";
+    const std::string access=netease?netease_access:youtube_access;
     if(page==Page::library){
-        if(youtube)action(title,"links.add","Add copied link","Copy a YouTube, SoundCloud or NetEase Cloud Music song/playlist link, then select this option to add it.\n\n"+youtube_access);
+        if(youtube) {
+            if(netease)action(title,"links.add","Add copied link","Copy a NetEase Cloud Music song or playlist link, then select this option to add it.\n\n"+access);
+            else action(title,"links.add","Add copied link","Copy a YouTube, YouTube Music or SoundCloud song/playlist link, then select this option to add it.\n\n"+access);
+        }
         else action(title,"files.folder","Open music folder","Add songs to this folder, then refresh the list.");
         action(title,"refresh","Refresh list",youtube?"Check for new or removed links.":"Check for new or removed songs.");
         const int total=int(lib.items.size());
         const int start=lib.index/library_window*library_window;
-        if(!total)action(title,"empty",youtube?"No links yet":"No music found",youtube?"Copy a video or playlist link, then choose Add copied link.\n\n"+youtube_access:"Open the music folder to add songs, then refresh the list.",false);
+        if(!total)action(title,"empty",youtube?"No links yet":"No music found",youtube?std::string("Copy a link, then choose Add copied link.\n\n")+access:"Open the music folder to add songs, then refresh the list.",false);
         if(start)action(title,"prev",youtube?"Previous links":"Previous songs","Go back to the previous part of the list.");
         for(int i=start;i<std::min(total,start+library_window);++i){
             const auto& [key,name]=lib.items[i];
@@ -450,7 +457,7 @@ void NativePane::context_rows(){
     const auto& [key,name]=lib.items[lib.index];
     auto info=name.empty() || name==key ? key : name+"\n"+key;
     if(youtube && page!=Page::remove){
-        if(status=="Failed")info+="\n\nCould not play this link.\n\n"+youtube_access;
+        if(status=="Failed")info+="\n\nCould not play this link.\n\n"+access;
         else if(status=="No free slot")info+="\n\nSource limit reached. Remove an unused source and restart the game.";
         else if(!status.empty())info+=status=="Ready"?"\n\nReady to play.":"\n\nChecking link...";
     }
@@ -465,12 +472,15 @@ void NativePane::context_rows(){
     }
 }
 void NativePane::library_event(const std::string& id){
-    auto& lib=youtube?links:files;
+    auto& lib=!youtube?files:netease?netease_links:links;
     auto& a=menu.act;
+    const auto add_action=netease?a.netease_add:a.add;
+    const auto remove_action=netease?a.netease_remove:a.remove;
+    const auto retry_action=netease?a.netease_retry:a.retry;
     if(id=="list" || id=="no"){back();return;}
     if(id=="files.folder" && a.folder)menu.message=a.folder();
     if(id=="refresh" || id=="links.add"){
-        if(id=="links.add" && a.add)menu.message=a.add();
+        if(id=="links.add" && add_action)menu.message=add_action();
         else menu.message="List refreshed.";
         load_library();
         navigate(Page::library,id);
@@ -486,7 +496,7 @@ void NativePane::library_event(const std::string& id){
     }
     if(lib.items.empty())return;
     auto key=lib.items[lib.index].first;
-    if(id=="links.retry" && a.retry){menu.message=a.retry(key);status_due=0;}
+    if(id=="links.retry" && retry_action){menu.message=retry_action(key);status_due=0;}
     if(id=="item.remove"){
         if(!youtube && a.prepare_local_move)lib.move=a.prepare_local_move(key);
         if(youtube || lib.move)navigate(Page::remove,"no");
@@ -494,7 +504,7 @@ void NativePane::library_event(const std::string& id){
     }
     if(page==Page::remove && id=="yes"){
         auto move=std::move(lib.move);
-        if(youtube && a.remove)menu.message=a.remove(key);
+        if(youtube && remove_action)menu.message=remove_action(key);
         else if(!youtube && move){
             menu.message=move();
             if(menu.message.empty())menu.message="Moved to removed-music.";
@@ -667,8 +677,8 @@ bool NativePane::apply(unsigned ix,int value,uint32_t token){
 
     if(page==Page::value)draft_event(id,value);
     else if(page!=Page::root)library_event(id);
-    else if(id=="files.open" || id=="links.open"){
-        cancel();return_id=id;youtube=id=="links.open";
+    else if(id=="files.open" || id=="links.open" || id=="netease.open"){
+        cancel();return_id=id;youtube=id!="files.open";netease=id=="netease.open";
         load_library();navigate(Page::library,youtube?"links.add":"files.folder");
     }else if(f && menu.loaded && menu.show_field(*f,f->tier)){
         if(row.kind==NativeRow::action)select_edit(*f);
@@ -718,7 +728,9 @@ bool NativePane::update(uint64_t now){
     }
     if(page==Page::item && youtube && now>=status_due){
         status_due=now+750;
-        auto next=links.items.empty() || !menu.act.link_status?"":menu.act.link_status(links.items[links.index].first);
+        auto& lib=netease?netease_links:links;
+        const auto& status_fn=netease?menu.act.netease_link_status:menu.act.link_status;
+        auto next=lib.items.empty() || !status_fn?"":status_fn(lib.items[lib.index].first);
         if(status!=next){status=next;changed=true;}
     }
     if(changed)refresh();

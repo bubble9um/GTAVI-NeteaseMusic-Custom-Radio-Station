@@ -21,11 +21,17 @@ namespace fm {
 
 using LogFn = void (*)(const char* fmt, ...);
 
+// What kind of source a Station is. Playlist sources (YouTube, NetEase, Plex, Subsonic) also keep
+// youtube = true and get their songs from set_tracks; the kind names the module for menus, status
+// and cache handling without coupling one module to another.
+enum class SourceKind : std::uint8_t { local, stream, youtube, netease, plex, subsonic, media };
+
 struct Station {
     std::wstring name;   // shown in the log
     std::string  url;    // empty = local music station
-    bool youtube = false;   // url is a YouTube / YouTube Music link (songs come from set_tracks)
+    bool youtube = false;   // url is a playlist source (songs come from set_tracks)
     int  media = 0;         // 1 = Spotify, 2 = Apple Music, 3 = TIDAL: an app / web player steered through Windows' media controls
+    SourceKind kind = SourceKind::local;
 };
 
 struct NowPlaying {
@@ -141,7 +147,7 @@ private:
     std::mutex yt_mu_;
     using Playlist = std::shared_ptr<const std::vector<YtTrack>>;
     std::vector<Playlist> yt_;   // immutable per-station snapshots; null = loading, empty = failed
-    std::atomic<bool> shuffle_{true};
+    std::atomic<bool> shuffle_{false};
     std::atomic<bool> repeat_{false};
     std::atomic<int> repeat_count_{1}, repeat_left_{1};
     std::atomic<bool> clock_on_{false};

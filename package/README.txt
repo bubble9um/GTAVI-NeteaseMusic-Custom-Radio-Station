@@ -96,6 +96,9 @@ You can also edit youtube.txt while playing. Use one link per line. To name a
 source, put its name before the link, for example Chill
 Mix=https://music.youtube.com/playlist?list=....
 
+NetEase Cloud Music links are kept in their own file, netease.txt (see NetEase
+Cloud Music below).
+
 Only download music you have permission to use. See
 https://www.youtube.com/static?template=terms
 
@@ -108,6 +111,24 @@ YouTube Links > Add copied link) or put them in youtube.txt. A track, a set
 Reading a big set the first time can take a while. Go+ tracks may only play a
 30-second preview, and private links with a secret token aren't supported. See
 https://soundcloud.com/terms-of-use
+
+NetEase Cloud Music
+~~~~~~~~~~~~~~~~~~~
+
+NetEase Cloud Music links have their own menu and file. Add them the same way
+(Sources > NetEase Cloud Music > Add copied link) or put them in netease.txt.
+A music.163.com song or playlist becomes a source on Custom; next/previous
+track, shuffle and the song cache work the same as for YouTube. youtube.txt is
+only for YouTube and SoundCloud links, so NetEase links left in it are moved to
+netease.txt at startup.
+
+- Both https://music.163.com/song?id=... and
+  https://music.163.com/#/song?id=... (including y.music.163.com) are accepted.
+  Playlists use .../playlist?id=....
+- Songs are read by the bundled yt-dlp, so availability, region locks and
+  login/VIP restrictions follow what yt-dlp can access from your account. Some
+  tracks may be unavailable or lower quality.
+- Check NetEase Cloud Music's terms before using this feature.
 
 Spotify
 ~~~~~~~
@@ -327,9 +348,9 @@ Match the other stations' volume
   separately.
 
 Play songs in order
-  Turn off Playback > Shuffle for local, YouTube, Plex and Subsonic tracks.
-  Spotify follows if supported. The shuffle shortcut only changes the current
-  session.
+  Shuffle is off by default, so local, YouTube, Plex and Subsonic tracks play
+  in order. Turn on Playback > Shuffle for random order. Spotify follows if
+  supported. The shuffle shortcut only changes the current session.
 
 Repeat a song
   Hold R3 on the radio wheel for 2 seconds while the song plays (X on Xbox,
@@ -484,8 +505,8 @@ Frontier:
 Larp usually keeps its executable in bin. If vodka.exe is in the main folder, look
 for plugins right there.
 
-Back up music, removed-music, radio.ini, youtube.txt, plex.txt, subsonic.ini,
-logo.png and any custom theme files before moving installations.
+Back up music, removed-music, radio.ini, youtube.txt, netease.txt, plex.txt,
+subsonic.ini, logo.png and any custom theme files before moving installations.
 
 Free up space or reset saved playback
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -517,7 +538,7 @@ old gta6-fm.asi before starting. The new radio won't load alongside it.
 
 To update, replace gta6-custom-radio.asi in plugins and both custom-index.lsix and
 dj-index.lsix in the radio folder. Copy fonts and radio-menu-theme without
-overwriting personal files. Keep your own radio.ini and youtube.txt.
+overwriting personal files. Keep your own radio.ini, youtube.txt and netease.txt.
 
 To remove the mod by hand, delete only plugins\gta6-custom-radio.asi.
 
@@ -525,7 +546,8 @@ FAQ
 ---
 
 Can I add music while playing? Yes. Add files to music or links under Sources >
-YouTube Links. Plex and Subsonic configuration changes need a restart.
+YouTube Links or Sources > NetEase Cloud Music. Plex and Subsonic configuration
+changes need a restart.
 
 Can I use Spotify Free? Yes. The mod doesn't require Premium. Ads and Spotify's
 playback rules still apply.

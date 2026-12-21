@@ -216,8 +216,8 @@ int wmain(int argc, wchar_t **argv) {
         ~Guard() { g_engine.stop(); }
     } guard;
     setup_radio_menu();
-    g_yt_known = {a, b};
-    g_yt_station = {{a, 2}, {b, 3}};
+    g_yt_mod.known = {a, b};
+    g_yt_mod.station = {{a, 2}, {b, 3}};
     g_has_local = true;
     // Removed menu bindings are not generated on either first install or upgrade.
     const auto defaults = fm::menu::values(kDefaultIni);
@@ -410,7 +410,7 @@ int wmain(int argc, wchar_t **argv) {
     // Direct disk edits remain supported: re-enable B, then remove it again, without using the menu.
     put(root / L"youtube.txt", stored + "Back=" + b + "\r\n");
     reload_youtube_txt();
-    REQUIRE(g_engine.visible_count() == 4 && !g_engine.station_off(3) && g_yt_station.at(b) == 3);
+    REQUIRE(g_engine.visible_count() == 4 && !g_engine.station_off(3) && g_yt_mod.station.at(b) == 3);
     put(root / L"youtube.txt", stored);
     reload_youtube_txt();
     REQUIRE(g_engine.visible_count() == 3 && g_engine.station_off(3));
@@ -419,16 +419,16 @@ int wmain(int argc, wchar_t **argv) {
     fm::YtTrack track{};
     track.title = "sample";
     put(root / L"youtube.txt", stored + c + "\r\n");
-    g_yt_known.push_back(c);
-    g_yt_tickets[c] = 11;
-    g_yt_added.push_back({c, "outdated", {track}, 10});
-    g_yt_reading = 1;
+    g_yt_mod.known.push_back(c);
+    g_yt_mod.tickets[c] = 11;
+    g_yt_mod.added.push_back({c, "outdated", {track}, 10});
+    g_yt_mod.reading = 1;
     take_added_youtube();
-    REQUIRE(!g_yt_station.count(c) && g_engine.station_count() == 4);
-    g_yt_added.push_back({c, "newest", {track}, 11});
-    g_yt_reading = 1;
+    REQUIRE(!g_yt_mod.station.count(c) && g_engine.station_count() == 4);
+    g_yt_mod.added.push_back({c, "newest", {track}, 11});
+    g_yt_mod.reading = 1;
     take_added_youtube();
-    REQUIRE(g_engine.station_count() == 5 && g_yt_station.at(c) == 4 && g_engine.station_name(4) == L"newest");
+    REQUIRE(g_engine.station_count() == 5 && g_yt_mod.station.at(c) == 4 && g_engine.station_name(4) == L"newest");
     REQUIRE(!fm::yt_started());
 
     // Menus retain the raw URL/file, but identify share vs watch links by video/playlist.
@@ -441,22 +441,22 @@ int wmain(int argc, wchar_t **argv) {
     const auto slots=g_engine.station_count();
     int queued=0;
     auto fake_queue=[&](const fm::Station &s) {
-        ++queued; g_yt_tickets[youtube_key(s.url)]=12; ++g_yt_reading;
+        ++queued; g_yt_mod.tickets[youtube_key(s.url)]=12; ++g_yt_mod.reading;
     };
     REQUIRE(retry_youtube_link(c,fake_queue)=="Checking the link again.");
     REQUIRE(youtube_status(c)=="Checking");
     REQUIRE(retry_youtube_link(c,fake_queue)!="Checking the link again." && queued==1);
-    g_yt_added.push_back({c,"same slot",{track},12}); take_added_youtube();
+    g_yt_mod.added.push_back({c,"same slot",{track},12}); take_added_youtube();
     REQUIRE(youtube_status(c)=="Ready" && g_engine.station_count()==slots && get(root/L"youtube.txt")==before_alias);
     const std::string missing="https://youtu.be/fresh";
     put(root/L"youtube.txt",before_alias+missing+"\n");
-    g_yt_known.push_back(missing); g_yt_tickets[missing]=13; ++g_yt_reading;
-    g_yt_added.push_back({missing,"",{},13}); take_added_youtube();
+    g_yt_mod.known.push_back(missing); g_yt_mod.tickets[missing]=13; ++g_yt_mod.reading;
+    g_yt_mod.added.push_back({missing,"",{},13}); take_added_youtube();
     REQUIRE(youtube_status(missing)=="Failed" && g_engine.station_count()==slots);
     REQUIRE(retry_youtube_link(missing,fake_queue)=="Checking the link again.");
     put(root/L"youtube.txt",before_alias); REQUIRE(reload_youtube_txt());
-    g_yt_added.push_back({missing,"stale",{track},12}); take_added_youtube();
-    REQUIRE(!g_yt_station.count(missing) && !g_yt_failed.count(missing) && !g_yt_tickets.count(missing) && !fm::yt_started());
+    g_yt_mod.added.push_back({missing,"stale",{track},12}); take_added_youtube();
+    REQUIRE(!g_yt_mod.station.count(missing) && !g_yt_mod.failed.count(missing) && !g_yt_mod.tickets.count(missing) && !fm::yt_started());
     const std::string aliases="# retained\r\nOne=https://youtu.be/AbCdEfGhI12?si=x\r\nTwo=https://music.youtube.com/watch?v=AbCdEfGhI12\r\nPlaylist=https://www.youtube.com/watch?v=AbCdEfGhI12&list=PL1\r\n";
     put(root/L"aliases.txt",aliases);
     const auto distinct=load_youtube((root/L"aliases.txt").wstring());
@@ -465,6 +465,63 @@ int wmain(int argc, wchar_t **argv) {
     REQUIRE(fm::menu::youtube_identity(distinct[1].url)==fm::menu::youtube_identity("https://youtube.com/playlist?list=PL1"));
     REQUIRE(fm::menu::youtube_identity("https://www.youtube.com/feed/subscriptions").empty());
     std::cout<<"YouTube identity, source status, retry, stable slots and stale completions passed without network.\n";
+    {
+        using fm::menu::LinkKind;
+        REQUIRE(fm::menu::link_kind("https://youtu.be/AbCdEfGhI12") == LinkKind::youtube);
+        REQUIRE(fm::menu::link_kind("https://soundcloud.com/artist/sets/mix") == LinkKind::youtube);
+        REQUIRE(fm::menu::link_kind("https://music.163.com/song?id=123456") == LinkKind::netease);
+        REQUIRE(fm::menu::link_kind("https://music.163.com/#/playlist?id=456") == LinkKind::netease);
+        REQUIRE(fm::menu::link_kind("https://example.com/a") == LinkKind::none);
+
+        const auto ne_root = root / L"netest";
+        fs::create_directories(ne_root);
+        const std::string yt_url = "https://youtu.be/AbCdEfGhI12";
+        const std::string ne_url = "https://music.163.com/#/song?id=123456";
+        put(ne_root / L"youtube.txt",
+            "# keep\r\nYT=" + yt_url + "\r\nNE1=" + ne_url + "\r\nYT2=https://www.youtube.com/watch?v=ZyXwVuTsR98\r\n");
+        put(ne_root / L"netease.txt", "# ne\nExisting=https://music.163.com/#/song?id=123456\n");
+        // Each module loads only its own URL kind and tags its Station kind.
+        const auto yt_only = load_youtube((ne_root / L"youtube.txt").wstring());
+        REQUIRE(yt_only.size() == 2 && yt_only[0].kind == fm::SourceKind::youtube && yt_only[0].youtube);
+        const auto ne_only = load_netease((ne_root / L"youtube.txt").wstring());
+        REQUIRE(ne_only.size() == 1 && ne_only[0].kind == fm::SourceKind::netease &&
+                ne_only[0].name == L"NE1" && ne_only[0].youtube);
+        REQUIRE(load_netease((ne_root / L"netease.txt").wstring()).size() == 1);
+
+        bool changed = false;
+        REQUIRE(migrate_netease_links(ne_root.wstring(), &changed) && changed);
+        const std::string yt_after = get(ne_root / L"youtube.txt");
+        const std::string ne_after = get(ne_root / L"netease.txt");
+        REQUIRE(yt_after.find("NE1") == std::string::npos && yt_after.find("YT2") != std::string::npos &&
+                yt_after.find("# keep") != std::string::npos);
+        REQUIRE(ne_after.find("Existing=") != std::string::npos && ne_after.find(ne_url) != std::string::npos);
+        REQUIRE(load_youtube((ne_root / L"youtube.txt").wstring()).size() == 2);
+        REQUIRE(load_netease((ne_root / L"netease.txt").wstring()).size() == 1);
+        changed = true;
+        REQUIRE(migrate_netease_links(ne_root.wstring(), &changed) && !changed);
+        REQUIRE(get(ne_root / L"netease.txt") == ne_after);
+
+        // Menu add: each list only accepts its own domain; a wrong link leaves both files untouched.
+        const auto saved_data = g_data_dir;
+        const auto yt_t = g_yt_mod.txt_time, ne_t = g_ne_mod.txt_time;
+        const auto yt_c = g_yt_mod.txt_check, ne_c = g_ne_mod.txt_check;
+        g_data_dir = ne_root.wstring();
+        put(ne_root / L"youtube.txt", "# yt\n");
+        put(ne_root / L"netease.txt", "# ne\n");
+        REQUIRE(add_youtube_link_from_menu("https://music.163.com/song?id=777").find("NetEase Cloud Music") != std::string::npos);
+        REQUIRE(get(ne_root / L"youtube.txt") == "# yt\n");
+        REQUIRE(add_netease_link_from_menu("https://youtu.be/AbCdEfGhI12").find("not from NetEase") != std::string::npos);
+        REQUIRE(get(ne_root / L"netease.txt") == "# ne\n");
+        REQUIRE(add_netease_link_from_menu("https://music.163.com/song?id=777") == "Link added. Checking it now.");
+        REQUIRE(get(ne_root / L"netease.txt").find("id=777") != std::string::npos);
+        REQUIRE(add_youtube_link_from_menu(yt_url) == "Link added. Checking it now.");
+        REQUIRE(get(ne_root / L"youtube.txt").find(yt_url) != std::string::npos);
+        g_data_dir = saved_data;
+        g_yt_mod.txt_time = yt_t; g_ne_mod.txt_time = ne_t;
+        g_yt_mod.txt_check = yt_c; g_ne_mod.txt_check = ne_c;
+        g_menu_youtube.dirty = true; g_menu_netease.dirty = true;
+        std::cout<<"PASS: YouTube and NetEase modules kept apart, migrated old links and rejected cross-module links.\n";
+    }
 
     REQUIRE(defaults.at("pad_wheel_next_track")=="UP" && defaults.at("pad_wheel_prev_track")=="DOWN");
     REQUIRE(upgrade_config.pad_wheel_next_track==parse_pad("UP") && upgrade_config.pad_wheel_prev_track==parse_pad("DOWN"));
@@ -617,9 +674,9 @@ int wmain(int argc, wchar_t **argv) {
     g_engine.stop();
     g_engine.start(&logf, {{L"Last", a, true}}, {}, false, 35, 0);
     g_has_local = false;
-    g_yt_known = {a};
-    g_yt_station = {{a, 0}};
-    g_yt_tickets.clear();
+    g_yt_mod.known = {a};
+    g_yt_mod.station = {{a, 0}};
+    g_yt_mod.tickets.clear();
     put(root / L"youtube.txt", "Last=" + a + "\r\n");
     (void)g_menu.act.remove(a);
     check_youtube_txt();
