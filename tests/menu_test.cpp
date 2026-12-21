@@ -360,6 +360,16 @@ int main(int argc, char **argv) {
     T(youtube_identity("https://soundcloud.com/Artist/Sets/Chill/?si=x") == "https://soundcloud.com/artist/sets/chill");
     T(youtube_identity("https://m.soundcloud.com/artist/track") == youtube_identity("https://soundcloud.com/artist/track"));
     T(youtube_identity("https://soundcloud.com/").empty());
+    T(link_url("NetEase=https://music.163.com/playlist?id=3778678") == "https://music.163.com/playlist?id=3778678");
+    T(link_url("https://music.163.com.fake.test/song?id=1").empty());
+    T(youtube_identity("https://music.163.com/song?id=1973665667") == "https://music.163.com/#/song?id=1973665667");
+    T(youtube_identity("https://music.163.com/#/song?id=1973665667") ==
+      youtube_identity("https://y.music.163.com/m/song?id=1973665667"));
+    T(youtube_identity("https://music.163.com/playlist?id=3778678") !=
+      youtube_identity("https://music.163.com/song?id=3778678"));
+    T(youtube_identity("https://music.163.com/song?abc=1").empty());
+    T(without_link("# keep\r\nA=https://music.163.com/song?id=1\r\nB=https://music.163.com/song?id=2\r\n",
+                   "https://music.163.com/#/song?id=2") == "# keep\r\nA=https://music.163.com/song?id=1\r\n");
     T(without_link("# keep\r\nOther=https://youtu.be/other\r\nMine=https://youtu.be/id\r\n", "https://youtu.be/id") ==
       "# keep\r\nOther=https://youtu.be/other\r\n");
     T(without_link("other=unchanged ; comment https://youtu.be/id\r\nMine=https://youtu.be/id\r\n",

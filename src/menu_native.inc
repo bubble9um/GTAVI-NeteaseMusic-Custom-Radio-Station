@@ -203,7 +203,7 @@ void NativePane::refresh(){
         bool modified=false;
         if(t==sources_tab){
             add(t,"Library","files.open","Local Files","Browse your songs, open the music folder or remove a song from your library.",NativeRow::action,0,1,true);
-            add(t,"Library","links.open","YouTube Links","Add or remove YouTube and YouTube Music links, or retry a failed link.\n\n"+youtube_access,NativeRow::action,0,1,true);
+            add(t,"Library","links.open","YouTube Links","Add or remove YouTube, YouTube Music, SoundCloud and NetEase Cloud Music links, or retry a failed link.\n\n"+youtube_access,NativeRow::action,0,1,true);
         }
         for(const auto f:pages[t]){
             auto p=placement(*f);
@@ -431,7 +431,7 @@ void NativePane::context_rows(){
     auto& lib=youtube?links:files;
     const std::string title=youtube?"YouTube links":"Local files";
     if(page==Page::library){
-        if(youtube)action(title,"links.add","Add copied link","Copy a YouTube video or playlist link, then select this option to add it.\n\n"+youtube_access);
+        if(youtube)action(title,"links.add","Add copied link","Copy a YouTube, SoundCloud or NetEase Cloud Music song/playlist link, then select this option to add it.\n\n"+youtube_access);
         else action(title,"files.folder","Open music folder","Add songs to this folder, then refresh the list.");
         action(title,"refresh","Refresh list",youtube?"Check for new or removed links.":"Check for new or removed songs.");
         const int total=int(lib.items.size());

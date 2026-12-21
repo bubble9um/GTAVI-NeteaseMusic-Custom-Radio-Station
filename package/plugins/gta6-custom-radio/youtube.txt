@@ -1,6 +1,7 @@
-# GTA6 Custom Radio - YouTube / YouTube Music links
+# GTA6 Custom Radio - YouTube / YouTube Music / SoundCloud / NetEase Cloud Music links
 #
-# One link per line: a playlist, an album or a single video. YouTube Music links work too.
+# One link per line: a playlist, an album or a single song. YouTube Music, SoundCloud and
+# music.163.com song/playlist links work too.
 # Each link is a music source on the Custom station (switch with the source button shown in the
 # controls box while the radio wheel is open, or Page Down).
 # You can put a name before a link:

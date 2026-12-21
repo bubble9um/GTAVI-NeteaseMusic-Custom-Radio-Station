@@ -368,10 +368,37 @@ std::string soundcloud_id(const Json& j)
     return all_digits(n) ? "sc-" + n : std::string();
 }
 
+// A NetEase Cloud Music entry: yt-dlp's Netease extractor (or a music.163.com page URL).
+bool netease_entry(const Json& j)
+{
+    const std::string key = server::lower(j.s("ie_key").empty() ? j.s("extractor_key") : j.s("ie_key"));
+    return key.rfind("netease", 0) == 0 ||
+           j.s("url").find("music.163.com") != std::string::npos ||
+           j.s("webpage_url").find("music.163.com") != std::string::npos;
+}
+std::string netease_id(const Json& j)
+{
+    std::string n = j.s("id");
+    if (!all_digits(n)) {
+        // Flat playlists may only carry a page URL. Both /song?id= and /#/song?id= end in "id=<digits>".
+        for (const char* k : {"webpage_url", "url"}) {
+            const std::string u = j.s(k);
+            const size_t at = u.find("id=");
+            if (at == std::string::npos) continue;
+            const size_t beg = at + 3;
+            const size_t end = u.find_first_not_of("0123456789", beg);
+            n = u.substr(beg, end == std::string::npos ? std::string::npos : end - beg);
+            if (all_digits(n)) break;
+        }
+    }
+    return all_digits(n) ? "ne-" + n : std::string();
+}
+
 YtTrack track_from(const Json& j)
 {
     YtTrack t;
-    t.id = soundcloud_entry(j) ? soundcloud_id(j) : j.s("id");
+    const bool netease = netease_entry(j);
+    t.id = soundcloud_entry(j) ? soundcloud_id(j) : netease ? netease_id(j) : j.s("id");
     t.title = j.s("title");
     t.duration = j.n("duration");
     std::string a = j.s("artist");
@@ -412,6 +439,8 @@ std::vector<YtTrack> list(const std::string& url, std::string* name = nullptr, b
             if (soundcloud_track(t.id)) {
                 untitled = untitled || t.title.empty();
                 out.push_back(std::move(t));
+            } else if (netease_track(t.id)) {
+                out.push_back(std::move(t));
             } else if (t.id.size() == 11 && t.title != "[Deleted video]" && t.title != "[Private video]") {
                 out.push_back(std::move(t));
             }
@@ -445,13 +474,13 @@ void prune_cache()
     do {
         if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) continue;
         const auto n=narrow(fd.cFileName);
-        // Delete only completed YouTube / SoundCloud audio, never partial downloads or unrelated user files.
+        // Delete only completed YouTube / SoundCloud / NetEase audio, never partial downloads or unrelated user files.
         const auto dot=n.find('.');
         if (dot==std::string::npos) continue;
         const auto id=n.substr(0,dot);
         const bool youtube_id=dot==11 &&
             id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")==std::string::npos;
-        if (!youtube_id && !soundcloud_track(id)) continue;
+        if (!youtube_id && !soundcloud_track(id) && !netease_track(id)) continue;
         const auto ext=n.substr(dot+1);
         if (ext!="webm" && ext!="m4a" && ext!="mp4" && ext!="opus" && ext!="ogg" && ext!="mp3" && ext!="aac") continue;
         const unsigned long long sz = (unsigned long long)fd.nFileSizeHigh << 32 | fd.nFileSizeLow;
@@ -750,6 +779,7 @@ bool yt_started() { return g_started; }
 std::string yt_page_url(const std::string& id)
 {
     if (soundcloud_track(id)) return "https://api.soundcloud.com/tracks/" + id.substr(3);
+    if (netease_track(id)) return "https://music.163.com/#/song?id=" + id.substr(3);
     return "https://www.youtube.com/watch?v=" + id;
 }
 

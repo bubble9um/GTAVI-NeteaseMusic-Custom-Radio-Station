@@ -193,7 +193,8 @@ std::string link_url(const std::string &line) {
     if (b == url.npos || b + 1 == url.size() ||
         !oneof(lower(url.substr(a, b - a)),
                "youtube.com|www.youtube.com|music.youtube.com|m.youtube.com|youtu.be|www.youtu.be|"
-               "soundcloud.com|www.soundcloud.com|m.soundcloud.com|on.soundcloud.com"))
+               "soundcloud.com|www.soundcloud.com|m.soundcloud.com|on.soundcloud.com|"
+               "music.163.com|www.music.163.com|y.music.163.com"))
         return {};
     if (url.find_first_of("\\\"'<>|") != url.npos ||
         std::any_of(url.begin(), url.end(), [](unsigned char c) { return c < 32; }))
@@ -221,6 +222,23 @@ std::string youtube_identity(const std::string &url) {
     };
     auto id=[](const std::string &s){return !s.empty() && s.find_first_not_of(
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")==s.npos;};
+    // NetEase Cloud Music: a song, playlist, album, artist or radio page. The id can be in the
+    // query (music.163.com/song?id=...) or after the hash (music.163.com/#/song?id=...), so read
+    // the whole URL. Canonical form keeps different hosts/orders from becoming duplicate sources.
+    if (host.ends_with("music.163.com")) {
+        const auto at = url.find("id=");
+        if (at == url.npos) return {};
+        const auto beg = at + 3;
+        const auto end = url.find_first_not_of("0123456789", beg);
+        const auto nid = url.substr(beg, end == url.npos ? url.npos : end - beg);
+        if (nid.empty() || nid.find_first_not_of("0123456789") != url.npos) return {};
+        const auto all = lower(url);
+        for (const char *kind : {"song", "playlist", "album", "artist", "djradio", "program"}) {
+            if (all.find(std::string("/") + kind) != url.npos)
+                return "https://music.163.com/#/" + std::string(kind) + "?id=" + nid;
+        }
+        return {};
+    }
     // SoundCloud: an artist, track, set or likes page; the path names it (soundcloud.com/artist/sets/name).
     if (host.ends_with("soundcloud.com")) {
         auto p=lower(path);

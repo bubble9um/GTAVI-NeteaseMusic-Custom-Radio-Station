@@ -21,11 +21,17 @@ inline bool soundcloud_track(const std::string& id)
 {
     return id.size() > 3 && id.rfind("sc-", 0) == 0 && id.find_first_not_of("0123456789", 3) == std::string::npos;
 }
-// The page yt-dlp reads a song from: a YouTube video, or a SoundCloud track.
+// NetEase Cloud Music (music.163.com) songs use the same machinery. The prefix keeps numeric song
+// ids from colliding with YouTube ids and tells the cache/downloader which page to ask yt-dlp for.
+inline bool netease_track(const std::string& id)
+{
+    return id.size() > 3 && id.rfind("ne-", 0) == 0 && id.find_first_not_of("0123456789", 3) == std::string::npos;
+}
+// The page yt-dlp reads a song from: a YouTube video, a SoundCloud track, or a NetEase Cloud Music song.
 std::string yt_page_url(const std::string& id);
 
 struct YtTrack {
-    std::string id;        // YouTube video id, or "sc-" + a SoundCloud track number
+    std::string id;        // YouTube video id, "sc-" + SoundCloud track number, or "ne-" + NetEase song id
     std::string title;
     std::string artist;    // channel, without " - Topic"
     double duration = 0;   // seconds, 0 = unknown

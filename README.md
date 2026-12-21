@@ -1,6 +1,6 @@
 # GTA6 Custom Radio
 
-Add your own station to GTA VI's radio wheel. Play local music, YouTube playlists, Plex, Subsonic servers (Navidrome, Gonic) or Spotify. With game audio on, you can hear the music coming from your car, muffled through closed doors and fading as you walk away.
+Add your own station to GTA VI's radio wheel. Play local music, YouTube playlists, SoundCloud, NetEase Cloud Music, Plex, Subsonic servers (Navidrome, Gonic) or Spotify. With game audio on, you can hear the music coming from your car, muffled through closed doors and fading as you walk away.
 
 Rename the station, change controls and manage music from the pause menu. Add your own [station logo](#station-logo) with a single image file. Tune in from a car or a speaker, or let other drivers and shops pick Custom too. Custom doesn't add in-game DJ breaks or commercials.
 
@@ -77,6 +77,14 @@ SoundCloud links work like YouTube links: add them the same way (**Sources → Y
 - Reading a big set the first time can take a while: SoundCloud only lists track numbers for sets, so the mod looks up each song's name.
 - SoundCloud Go+ tracks may only play a 30-second preview, and some tracks are blocked in some countries. Private links with a secret token aren't supported.
 - Check [SoundCloud's terms](https://soundcloud.com/terms-of-use) before using this feature.
+
+### NetEase Cloud Music (网易云音乐)
+
+NetEase links work like YouTube links: add them the same way (**Sources → YouTube Links → Add copied link**) or put them in `youtube.txt`. A `music.163.com` song or playlist becomes a source on Custom; next/previous track, shuffle and the song cache work the same as for YouTube.
+
+- Both `https://music.163.com/song?id=...` and `https://music.163.com/#/song?id=...` (including `y.music.163.com`) are accepted. Playlists use `.../playlist?id=...`.
+- Songs are read by the bundled yt-dlp, so availability, region locks and login/VIP restrictions follow what yt-dlp can access from your account. Some tracks may be unavailable or lower quality.
+- Check NetEase Cloud Music's terms before using this feature.
 
 ### Spotify
 
