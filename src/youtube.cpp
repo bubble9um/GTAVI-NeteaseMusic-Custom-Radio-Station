@@ -8,9 +8,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <cwctype>
 #include <deque>
 #include <map>
 #include <memory>
@@ -62,6 +65,9 @@ std::mutex g_add_mu;
 std::condition_variable g_add_cv;
 std::deque<AddJob> g_add;
 std::atomic<bool> g_started{false};
+std::mutex g_trial_mu;
+std::set<std::string> g_trials;          // NetEase preview clips: don't cache or retry them this session
+std::atomic<bool> g_cookie_warned{false};
 
 #define L(...) do { if (g_log) g_log(__VA_ARGS__); } while (0)
 
@@ -185,6 +191,130 @@ bool run(const std::wstring& cmd, std::string& out, DWORD timeout_ms, DWORD* cod
     return true;
 }
 
+// ---- NetEase Cloud Music login cookie (netease-cookies.txt) ---------------------------------
+struct NeteaseCookieInfo {
+    bool has_music_u = false;
+    std::string header;   // "MUSIC_U=...; __csrf=..."
+};
+
+bool ends_with(const std::string& s, const std::string& tail)
+{
+    return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+}
+
+// Netscape cookie file: domain, tail, path, secure, expiry, name, value (tab separated).
+// "#HttpOnly_" lines are cookies, other # lines are comments. Only 163.com cookies count.
+NeteaseCookieInfo parse_netease_cookie_text(const std::string& text)
+{
+    std::map<std::string, std::string> jar;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(pos, end - pos);
+        pos = end + (end < text.size() ? 1 : 0);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+        if (line.rfind("#HttpOnly_", 0) == 0) line.erase(0, 10);
+        else if (line[0] == '#') continue;
+        std::vector<std::string> f;
+        size_t start = 0;
+        for (;;) {
+            const size_t tab = line.find('\t', start);
+            if (tab == std::string::npos) { f.push_back(line.substr(start)); break; }
+            f.push_back(line.substr(start, tab - start));
+            start = tab + 1;
+        }
+        if (f.size() < 7) continue;
+        std::string domain = f[0];
+        for (char& c : domain) c = (char)std::tolower((unsigned char)c);
+        if (domain != "163.com" && !ends_with(domain, ".163.com")) continue;
+        if (f[5].empty()) continue;
+        if (f[5] == "MUSIC_U" && f[6].empty()) continue;
+        jar[f[5]] = f[6];
+    }
+    NeteaseCookieInfo out;
+    for (const auto& [name, value] : jar) {
+        if (!out.header.empty()) out.header += "; ";
+        out.header += name + "=" + value;
+        if (name == "MUSIC_U") out.has_music_u = true;
+    }
+    return out;
+}
+
+NeteaseCookieInfo read_netease_cookie_file(const std::wstring& path)
+{
+    NeteaseCookieInfo info;
+    if (path.empty()) return info;
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f) return info;
+    std::string text;
+    char buf[4096];
+    size_t n = 0;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) {
+        text.append(buf, n);
+        if (text.size() > (1u << 20)) break;
+    }
+    fclose(f);
+    if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB &&
+        (unsigned char)text[2] == 0xBF)
+        text.erase(0, 3);
+    return parse_netease_cookie_text(text);
+}
+
+bool cookie_configured_at(const std::wstring& path)
+{
+    return read_netease_cookie_file(path).has_music_u;
+}
+
+double parse_seconds(const std::string& text)
+{
+    size_t i = 0;
+    while (i < text.size() && (text[i] == ' ' || text[i] == '\t' || text[i] == '\r' || text[i] == '\n')) ++i;
+    if (i >= text.size()) return 0;
+    char* end = nullptr;
+    const double v = std::strtod(text.c_str() + i, &end);
+    return end != text.c_str() + i && v > 0 ? v : 0;
+}
+
+// Actual decoded length of an audio file, capped at 40 s: a preview clip ends at about 30 s,
+// while a full song fills the cap. 8000 Hz mono s16le keeps the probe buffer and CPU small.
+double audio_seconds(const std::wstring& path, const std::wstring& ffmpeg_exe)
+{
+    if (!exists(ffmpeg_exe) || !exists(path)) return 0;
+    std::string out;
+    DWORD code = 1;
+    const std::wstring cmd = q(ffmpeg_exe) + L" -hide_banner -loglevel error -nostdin -i " + q(path) +
+                             L" -t 40 -vn -f s16le -ac 1 -ar 8000 pipe:1";
+    if (!run(cmd, out, 30000, &code)) return 0;
+    if (out.size() < 16000) return 0; // under a second: not a readable song
+    return out.size() / 16000.0;
+}
+
+double audio_seconds_cached(const std::wstring& path)
+{
+    return audio_seconds(path, g_tools + L"\\ffmpeg.exe");
+}
+
+// A NetEase preview is about 30 s although the song is much longer (cookie missing or expired).
+bool trial_clip(double metadata_seconds, double actual_seconds)
+{
+    return metadata_seconds >= 75.0 && actual_seconds >= 15.0 && actual_seconds <= 33.0 &&
+           actual_seconds < metadata_seconds * 0.6;
+}
+
+bool is_trial_id(const std::string& id)
+{
+    std::lock_guard<std::mutex> lk(g_trial_mu);
+    return g_trials.count(id) != 0;
+}
+
+void mark_trial_id(const std::string& id)
+{
+    std::lock_guard<std::mutex> lk(g_trial_mu);
+    g_trials.insert(id);
+}
+
 // YouTube's titles in the language of Windows: without it YouTube answers in English and shows a translated
 // title where the uploader gave one, so German videos came with English titles (issue #81).
 std::wstring youtube_lang_arg()
@@ -206,8 +336,15 @@ std::wstring youtube_lang_arg()
 
 std::wstring ytdlp_cmd(const std::wstring& args)
 {
-    return q(g_tools + L"\\yt-dlp.exe") + L" --no-config --no-warnings --js-runtimes " +
-           q(L"deno:" + g_tools + L"\\deno.exe") + L" --ffmpeg-location " + q(g_tools) + youtube_lang_arg() + L" " + args;
+    std::wstring cmd = q(g_tools + L"\\yt-dlp.exe") + L" --no-config --no-warnings --js-runtimes " +
+                       q(L"deno:" + g_tools + L"\\deno.exe") + L" --ffmpeg-location " + q(g_tools) +
+                       youtube_lang_arg();
+    // NetEase only: cookie file enables VIP / higher quality; never send it to YouTube or SoundCloud.
+    if (args.find(L"music.163.com") != std::wstring::npos && !g_cfg.dir.empty()) {
+        const std::wstring cookies = g_cfg.dir + L"\\netease-cookies.txt";
+        if (cookie_configured_at(cookies)) cmd += L" --cookies " + q(cookies);
+    }
+    return cmd + L" " + args;
 }
 
 // ---- downloads ------------------------------------------------------------------------------
@@ -426,6 +563,7 @@ std::vector<YtTrack> list(const std::string& url, std::string* name = nullptr, b
     DWORD code = 1;
     // full: every song's own page too (slow). A SoundCloud set lists only track numbers without it.
     run(ytdlp_cmd((full ? L"-i -J " : L"--flat-playlist -J ") + q(widen(url))), json, full ? 900000 : 180000, &code);
+    if (code != 0) L("youtube: yt-dlp failed (exit %u) reading %s", code, url.c_str());
     Json root;
     JsonParser ps{json.data(), json.data() + json.size()};
     if (json.empty() || !ps.value(root) || root.kind != Json::Obj) return out;
@@ -552,7 +690,7 @@ std::string next_preload()
             gen = g_pre.gen;
         }
         std::wstring have;
-        bool skip = id.empty() || server_songs(id);
+        bool skip = id.empty() || server_songs(id) || is_trial_id(id);
         {
             std::lock_guard<std::mutex> lk(g_mu);
             skip = skip || g_pre.failed.count(id);
@@ -605,16 +743,33 @@ void cacher()
             preload = true;
         }
         struct Done { ~Done() { std::lock_guard<std::mutex> lk(g_mu); g_downloading.clear(); } } done;
+        if (is_trial_id(id)) continue;
         std::wstring have;
         if (yt_cached(id, have)) continue;
+        const bool ne_id = netease_track(id);
         std::string out;
         DWORD code = 1;
         const auto t0 = GetTickCount64();
-        run(ytdlp_cmd(L"-f bestaudio/best --no-playlist --no-mtime -o " + q(g_cache + L"\\" + widen(id) + L".%(ext)s") + L" " +
-                      q(widen(yt_page_url(id)))),
-            out, 600000, &code);
+        std::wstring dl = L"-f bestaudio/best --no-playlist --no-mtime";
+        // NetEase: also report the song's real length, so a short preview from a missing/expired
+        // cookie can be told apart from a genuinely short track.
+        // --print implies --simulate, so --no-simulate keeps the actual download.
+        if (ne_id) dl += L" --print duration --no-simulate";
+        dl += L" -o " + q(g_cache + L"\\" + widen(id) + L".%(ext)s") + L" " + q(widen(yt_page_url(id)));
+        run(ytdlp_cmd(dl), out, 600000, &code);
         const double secs = (GetTickCount64() - t0) / 1000.0;
         if (yt_cached(id, have)) {
+            if (ne_id) {
+                const double full_seconds = parse_seconds(out);
+                const double got_seconds = full_seconds >= 75.0 ? audio_seconds_cached(have) : 0.0;
+                if (trial_clip(full_seconds, got_seconds)) {
+                    mark_trial_id(id);
+                    if (!g_cookie_warned.exchange(true))
+                        L("netease: cookie may be expired, please re-export");
+                    DeleteFileW(have.c_str());   // don't keep a 30 s preview as the cached song
+                    continue;
+                }
+            }
             L("youtube: saved %s%s in %.1f s (%.1f MiB)", id.c_str(), preload ? " (preload)" : "", secs,
               file_size(have) / 1048576.0);
             prune_cache();
@@ -645,6 +800,127 @@ std::string single_video_id(const std::string& url)
     return id;
 }
 
+bool http_get_music_account(const std::string& cookie_header, std::string& out, DWORD& status)
+{
+    out.clear();
+    status = 0;
+    const std::wstring url = L"https://music.163.com/api/nuser/account/get";
+    URL_COMPONENTS uc{sizeof uc};
+    wchar_t host[256] = {}, path[1024] = {};
+    uc.lpszHostName = host; uc.dwHostNameLength = 256;
+    uc.lpszUrlPath = path; uc.dwUrlPathLength = 1024;
+    if (!WinHttpCrackUrl(url.c_str(), (DWORD)url.size(), 0, &uc)) return false;
+    HINTERNET ses = WinHttpOpen(L"GTA6CustomRadio/1.3", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
+    if (!ses) ses = WinHttpOpen(L"GTA6CustomRadio/1.3", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+    if (!ses) return false;
+    WinHttpSetTimeouts(ses, 4000, 4000, 5000, 5000);
+    HINTERNET con = WinHttpConnect(ses, host, uc.nPort, 0);
+    HINTERNET req = con ? WinHttpOpenRequest(con, L"GET", path, nullptr, nullptr, nullptr,
+                                             uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0)
+                        : nullptr;
+    bool ok = false;
+    if (req) {
+        std::wstring headers = L"Accept: application/json\r\nReferer: https://music.163.com/\r\n"
+                               L"User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)\r\n";
+        if (!cookie_header.empty()) headers += L"Cookie: " + widen(cookie_header) + L"\r\n";
+        if (WinHttpSendRequest(req, headers.c_str(), (DWORD)-1L, nullptr, 0, 0, 0) &&
+            WinHttpReceiveResponse(req, nullptr)) {
+            DWORD st = 0, sz = sizeof st;
+            WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &st, &sz, nullptr);
+            status = st;
+            if (st == 200) {
+                for (;;) {
+                    DWORD avail = 0;
+                    if (!WinHttpQueryDataAvailable(req, &avail)) break;
+                    if (!avail) { ok = true; break; }
+                    std::vector<char> buf(std::min<DWORD>(avail, 1u << 16));
+                    DWORD got = 0;
+                    if (!WinHttpReadData(req, buf.data(), (DWORD)buf.size(), &got) || !got) break;
+                    out.append(buf.data(), got);
+                    if (out.size() >= (1u << 20)) { ok = true; break; }
+                }
+            }
+        }
+    }
+    if (req) WinHttpCloseHandle(req);
+    if (con) WinHttpCloseHandle(con);
+    WinHttpCloseHandle(ses);
+    return ok;
+}
+
+std::string login_message_from_json(const std::string& body)
+{
+    Json root;
+    JsonParser ps{body.data(), body.data() + body.size()};
+    if (body.empty() || !ps.value(root) || root.kind != Json::Obj)
+        return "NetEase Cloud Music login: invalid response from NetEase. Try again.";
+    const Json* data = &root;
+    if (!root.get("account") && !root.get("profile")) {
+        if (const Json* inner = root.get("data"); inner && inner->kind == Json::Obj) data = inner;
+    }
+    const Json* account = data->get("account");
+    const Json* profile = data->get("profile");
+    const bool has_account = account && account->kind == Json::Obj;
+    const bool has_profile = profile && profile->kind == Json::Obj;
+    if (!has_account && !has_profile)
+        return "NetEase Cloud Music login: cookie expired. Export a fresh netease-cookies.txt and restart the game.";
+    std::string nick = has_profile ? profile->s("nickname") : std::string();
+    if (nick.empty() && has_account) nick = account->s("userName");
+    if (nick.empty()) nick = "NetEase user";
+    int vip = has_profile ? (int)profile->n("vipType") : 0;
+    if (vip <= 0 && has_account) vip = (int)account->n("vipType");
+    const std::string plan = vip <= 0 ? "no VIP" : "VIP type " + std::to_string(vip);
+    return "NetEase Cloud Music login: signed in as " + nick + " (" + plan + ").";
+}
+
+std::string read_small_file(const std::wstring& path, size_t max_bytes = 4096)
+{
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f) return {};
+    std::string out;
+    char buf[512];
+    size_t n = 0;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) {
+        out.append(buf, n);
+        if (out.size() >= max_bytes) break;
+    }
+    fclose(f);
+    return out;
+}
+
+bool write_small_file(const std::wstring& path, const std::string& text)
+{
+    FILE* f = _wfopen(path.c_str(), L"wb");
+    if (!f) return false;
+    const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size() && fflush(f) == 0;
+    fclose(f);
+    return ok;
+}
+
+std::string cookie_file_token(const std::wstring& path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fa{};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fa)) return {};
+    const unsigned long long size = ((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+    const unsigned long long when = ((unsigned long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+    return std::to_string(when) + ":" + std::to_string(size);
+}
+
+// Once per cookie file: old 30-second NetEase previews saved before the cookie was configured
+// would otherwise keep playing from the cache. Runs on the setup thread after the lists load.
+void maybe_clear_trial_cache()
+{
+    const std::wstring cookies = g_cfg.dir + L"\\netease-cookies.txt";
+    if (!cookie_configured_at(cookies)) return;
+    const std::wstring marker = g_cache + L"\\.netease-trials-cleaned";
+    const std::string token = cookie_file_token(cookies);
+    if (token.empty() || read_small_file(marker) == token) return;
+    const int removed = netease_clear_trial_cache(g_cfg.dir);
+    if (removed < 0) return; // ffmpeg not there yet; try again next start
+    if (removed > 0) L("netease: cleared %d old preview clip(s) from cache", removed);
+    write_small_file(marker, token);
+}
+
 void setup(std::vector<std::string> urls, std::function<void(int, std::vector<YtTrack>)> on_list)
 {
     auto activate_tools=[] {
@@ -664,6 +940,7 @@ void setup(std::vector<std::string> urls, std::function<void(int, std::vector<Yt
             on_list((int)i, std::move(tracks));
         }
     }
+    if (tools && !g_quit) maybe_clear_trial_cache();
     // Then the links added while the game runs.
     for (;;) {
         AddJob job;
@@ -783,6 +1060,56 @@ std::string yt_page_url(const std::string& id)
     return "https://www.youtube.com/watch?v=" + id;
 }
 
+bool netease_cookie_configured(const std::wstring& cookie_path)
+{
+    return cookie_configured_at(cookie_path);
+}
+
+std::string netease_login_message(const std::wstring& cookie_path)
+{
+    const NeteaseCookieInfo info = read_netease_cookie_file(cookie_path);
+    if (!info.has_music_u)
+        return "NetEase Cloud Music login: not configured. Save a Netscape cookie file with MUSIC_U as "
+               "netease-cookies.txt.";
+    std::string body;
+    DWORD status = 0;
+    if (!http_get_music_account(info.header, body, status))
+        return "NetEase Cloud Music login: could not check (network error). Try again.";
+    if (status != 200)
+        return "NetEase Cloud Music login: could not check (HTTP " + std::to_string(status) + ").";
+    return login_message_from_json(body);
+}
+
+int netease_clear_trial_cache(const std::wstring& dir)
+{
+    const std::wstring cache = dir + L"\\cache";
+    const std::wstring ffmpeg_exe = dir + L"\\tools\\ffmpeg.exe";
+    if (!exists(ffmpeg_exe)) return -1;
+    std::vector<std::wstring> files;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((cache + L"\\ne-*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        const std::wstring name = fd.cFileName;
+        const size_t dot = name.find_last_of(L'.');
+        if (dot == std::wstring::npos) continue;
+        std::wstring ext = name.substr(dot);
+        for (wchar_t& c : ext) c = (wchar_t)towlower(c);
+        if (ext != L".mp3" && ext != L".m4a" && ext != L".webm" && ext != L".mp4" && ext != L".opus" &&
+            ext != L".ogg" && ext != L".aac")
+            continue;
+        files.push_back(cache + L"\\" + name);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    int removed = 0;
+    for (const auto& path : files) {
+        const double seconds = audio_seconds(path, ffmpeg_exe);
+        if (seconds >= 15.0 && seconds <= 33.0 && DeleteFileW(path.c_str())) ++removed;
+    }
+    return removed;
+}
+
 void yt_add(const std::string& url, std::function<void(std::vector<YtTrack>, std::string)> done, bool retry_tools)
 {
     {
@@ -807,6 +1134,8 @@ void yt_stop()
     std::lock_guard<std::mutex> lk(g_mu);
     g_queue.clear(); g_prune=g_deferred_prune=false;
     g_pre.source.clear(); g_pre.ids.clear(); g_pre.done=true; ++g_pre.gen;
+    { std::lock_guard<std::mutex> lk(g_trial_mu); g_trials.clear(); }
+    g_cookie_warned = false;
 }
 
 bool yt_tools_ready() { return g_ready; }
@@ -814,7 +1143,7 @@ bool yt_tools_ready() { return g_ready; }
 bool yt_cached(const std::string& id, std::wstring& path)
 {
     if (SongCache* songs = server_songs(id)) return songs->cached(id, path);
-    if (id.empty() || g_cache.empty()) return false;
+    if (id.empty() || g_cache.empty() || is_trial_id(id)) return false;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((g_cache + L"\\" + widen(id) + L".*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return false;
@@ -857,7 +1186,8 @@ void yt_prefetch(const std::vector<std::string>& ids)
     std::lock_guard<std::mutex> lk(g_mu);
     if (!g_cache_mb || g_quit) return;
     for (const auto& id : youtube)
-        if (!id.empty() && std::find(g_queue.begin(), g_queue.end(), id) == g_queue.end()) g_queue.push_back(id);
+        if (!id.empty() && !is_trial_id(id) && std::find(g_queue.begin(), g_queue.end(), id) == g_queue.end())
+            g_queue.push_back(id);
     while (g_queue.size() > 4) g_queue.pop_front();
     g_cv.notify_all();
 }

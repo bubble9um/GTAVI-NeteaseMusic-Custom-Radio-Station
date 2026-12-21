@@ -7,6 +7,7 @@ static int check_native_radio(){
     using List=std::vector<std::pair<std::string,std::string>>;
     List music{{"a/song.mp3","song.mp3"},{"b/song.mp3","song.mp3"}};
     List links{{"https://youtu.be/12345678901","First"},{"https://youtu.be/12345678902","Second"}};
+    List nelinks{{"https://music.163.com/#/song?id=123","NetEase One"}};
     int saves=0,folders=0,adds=0,retries=0,moves=0,removes=0;
     std::map<std::string,std::string> data{{"volume","78"},{"station_name","Existing"},{"shuffle","0"}};
     Actions a;
@@ -39,6 +40,12 @@ static int check_native_radio(){
     a.remove=[&](auto url){++removes;target=url;links.pop_back();return "Removed";};
     a.link_status=[](auto){return "Failed";};
     a.retry=[&](auto){++retries;return "Retrying";};
+    a.netease_links=[&]{return nelinks;};
+    a.netease_add=[&]{return "NetEase link added.";};
+    a.netease_remove=[&](auto){return "NetEase link removed.";};
+    a.netease_link_status=[](auto){return "Ready";};
+    a.netease_retry=[&](auto){return "Retrying NetEase";};
+    a.netease_login_check=[&]{return "NetEase login checked";};
     a.paste=[](){return "paste";};
     a.pad_label=[](const std::string& key,int xbox){
         return xbox<0?pad_name(parse_pad(key)):pad_name(parse_pad(key),xbox==1);
@@ -181,6 +188,13 @@ static int check_native_radio(){
     REQUIRE(change("refresh") && change("next") && change("next") && change("entry.300"));
     REQUIRE(command(7,"list") && change("prev") && change("prev") && removes==1);
     links.resize(1);
+    REQUIRE(command(7,"list")); // back to Sources
+    REQUIRE(change("netease.open"));
+    REQUIRE(row("netease.login").kind==NativeRow::action && row("netease.login").label=="Check login status");
+    REQUIRE(change("netease.login") && row("netease.login").help.find("NetEase login checked")!=std::string::npos);
+    REQUIRE(row("links.add").help.find("NetEase Cloud Music")!=std::string::npos);
+    REQUIRE(change("entry.0") && row("links.retry").label=="Retry link" && !row("links.retry").enabled);
+    REQUIRE(change("list") && command(7,"list")); // back to Sources
     n.tab(3);
     REQUIRE(change("station_name") && n.typing() && n.input("Draft"));
     REQUIRE(row("cancel").enabled && row("save").enabled);

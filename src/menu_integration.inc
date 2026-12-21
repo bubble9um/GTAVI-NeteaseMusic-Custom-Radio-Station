@@ -382,5 +382,6 @@ void setup_radio_menu() {
         return retry_link(fm::menu::LinkKind::netease,url,[](const fm::Station &s){queue_link_read(g_ne_mod,s,true);});
     };
     a.netease_remove = [](const std::string &url){ return remove_link_from_menu(fm::menu::LinkKind::netease, url); };
+    a.netease_login_check = [] { return fm::netease_login_message(g_dir + L"\\netease-cookies.txt"); };
 }
 #include "menu_native_input.inc"

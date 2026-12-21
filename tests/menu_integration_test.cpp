@@ -520,7 +520,23 @@ int wmain(int argc, wchar_t **argv) {
         g_yt_mod.txt_time = yt_t; g_ne_mod.txt_time = ne_t;
         g_yt_mod.txt_check = yt_c; g_ne_mod.txt_check = ne_c;
         g_menu_youtube.dirty = true; g_menu_netease.dirty = true;
-        std::cout<<"PASS: YouTube and NetEase modules kept apart, migrated old links and rejected cross-module links.\n";
+
+        // NetEase login cookie: templates/comments are not configured; a MUSIC_U row is.
+        const auto cookie_file = ne_root / L"netease-cookies.txt";
+        REQUIRE(!fm::netease_cookie_configured(cookie_file.wstring()));
+        put(cookie_file, kDefaultNeteaseCookies);
+        REQUIRE(std::string(kDefaultNeteaseCookies).rfind("# Netscape HTTP Cookie File", 0) == 0);
+        REQUIRE(!fm::netease_cookie_configured(cookie_file.wstring()));
+        REQUIRE(fm::netease_login_message(cookie_file.wstring()).find("not configured") != std::string::npos);
+        put(cookie_file,
+            "\xef\xbb\xbf# comment\r\n#HttpOnly_.music.163.com\tTRUE\t/\tFALSE\t0\tMUSIC_U\tfake-u\r\n"
+            ".music.163.com\tTRUE\t/\tFALSE\t0\t__csrf\tfake-csrf\r\n");
+        REQUIRE(fm::netease_cookie_configured(cookie_file.wstring()));
+        REQUIRE(bool(g_menu.act.netease_login_check));
+        if (!fs::exists(fs::path(g_dir) / L"netease-cookies.txt"))
+            REQUIRE(g_menu.act.netease_login_check().find("not configured") != std::string::npos);
+        std::cout<<"PASS: YouTube and NetEase modules kept apart, migrated old links, rejected cross-module links; "
+                   "cookie templates are not logins and MUSIC_U is recognised.\n";
     }
 
     REQUIRE(defaults.at("pad_wheel_next_track")=="UP" && defaults.at("pad_wheel_prev_track")=="DOWN");

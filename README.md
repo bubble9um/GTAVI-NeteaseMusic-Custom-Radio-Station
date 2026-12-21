@@ -83,6 +83,7 @@ SoundCloud links work like YouTube links: add them the same way (**Sources → Y
 NetEase links have their own menu and file: use **Sources → NetEase Cloud Music → Add copied link**, or put them in `netease.txt`. A `music.163.com` song or playlist becomes a source on Custom; next/previous track, shuffle and the song cache work the same as for YouTube. `youtube.txt` is only for YouTube and SoundCloud links; NetEase links left in it are moved to `netease.txt` at startup.
 
 - Both `https://music.163.com/song?id=...` and `https://music.163.com/#/song?id=...` (including `y.music.163.com`) are accepted. Playlists use `.../playlist?id=...`.
+- **VIP songs:** without a login cookie NetEase plays VIP songs as 30-second previews. Sign in at `music.163.com` in your browser, export the site's cookies as a Netscape `cookies.txt` (it must contain `MUSIC_U`, usually `__csrf` too), and replace `netease-cookies.txt` in the radio folder with it. The mod passes that file to yt-dlp for NetEase requests only, never for YouTube or SoundCloud. Use **Sources → NetEase Cloud Music → Check login status** to see whether the cookie is missing, signed in (nickname and VIP type), or expired. If it expires, export a fresh file; restarting the game clears old 30-second preview clips from the cache once. Keep the file private: it gives access to your account.
 - Songs are read by the bundled yt-dlp, so availability, region locks and login/VIP restrictions follow what yt-dlp can access from your account. Some tracks may be unavailable or lower quality.
 - Check NetEase Cloud Music's terms before using this feature.
 
@@ -293,7 +294,7 @@ Turn off **Custom Radio** in the launcher but leave the integrated host on. Sele
 
 Larp usually keeps its executable in `bin`. If `vodka.exe` is in the main folder, look for `plugins` right there.
 
-**Back up** `music`, `removed-music`, `radio.ini`, `youtube.txt`, `netease.txt`, `plex.txt`, `subsonic.ini`, `logo.png` and any custom theme files before moving installations.
+**Back up** `music`, `removed-music`, `radio.ini`, `youtube.txt`, `netease.txt`, `netease-cookies.txt`, `plex.txt`, `subsonic.ini`, `logo.png` and any custom theme files before moving installations.
 
 <details>
 <summary>Free up space or reset saved playback</summary>
@@ -316,7 +317,7 @@ Close the game and choose **[2] Uninstall** on the **first** installer screen. A
 
 Install [VISE](https://github.com/letilav0/VISE/releases/latest) first. For a new installation, copy the extracted `plugins` folder next to the runner EXE. Remove any old `gta6-fm.asi` before starting. The new radio won't load alongside it.
 
-To update, replace `gta6-custom-radio.asi` in `plugins` and both `custom-index.lsix` and `dj-index.lsix` in the radio folder. Copy `fonts` and `radio-menu-theme` without overwriting personal files. Keep your own `radio.ini`, `youtube.txt` and `netease.txt`.
+To update, replace `gta6-custom-radio.asi` in `plugins` and both `custom-index.lsix` and `dj-index.lsix` in the radio folder. Copy `fonts` and `radio-menu-theme` without overwriting personal files. Keep your own `radio.ini`, `youtube.txt`, `netease.txt` and `netease-cookies.txt`.
 
 To remove the mod by hand, delete only `plugins\gta6-custom-radio.asi`.
 

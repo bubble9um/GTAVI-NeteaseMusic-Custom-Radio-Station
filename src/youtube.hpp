@@ -30,6 +30,18 @@ inline bool netease_track(const std::string& id)
 // The page yt-dlp reads a song from: a YouTube video, a SoundCloud track, or a NetEase Cloud Music song.
 std::string yt_page_url(const std::string& id);
 
+// NetEase Cloud Music login cookie (Netscape header file with a MUSIC_U cookie). yt-dlp gets
+// --cookies for NetEase links only when the file is usable; YouTube / SoundCloud requests never
+// see it. Missing or comment-only files read as not configured.
+bool netease_cookie_configured(const std::wstring& cookie_path);
+// Asks NetEase who is signed in with the cookie and returns a one-line menu status:
+// not configured / signed in (nickname, VIP type) / cookie expired. Does network I/O only when a
+// MUSIC_U cookie is present.
+std::string netease_login_message(const std::wstring& cookie_path);
+// Deletes cached NetEase preview clips (about 30 s) from dir\cache. Returns how many were removed,
+// or -1 when ffmpeg (dir\tools\ffmpeg.exe) isn't there to measure them.
+int netease_clear_trial_cache(const std::wstring& dir);
+
 struct YtTrack {
     std::string id;        // YouTube video id, "sc-" + SoundCloud track number, or "ne-" + NetEase song id
     std::string title;

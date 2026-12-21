@@ -19,6 +19,7 @@ struct Actions {
     std::function<std::vector<std::pair<std::string, std::string>>()> links, netease_links; // URL, label
     std::function<std::string(const std::string &)> remove, link_status, retry;
     std::function<std::string(const std::string &)> netease_remove, netease_link_status, netease_retry;
+    std::function<std::string()> netease_login_check;
     std::function<AudioPath()> audio;
     std::function<bool()> spotify_capture_failed, apple_capture_failed, xbox_prompts;
     // A pad binding's button names. xbox: 1 = Xbox names, 0 = PlayStation, -1 = the controller in use.

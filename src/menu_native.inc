@@ -436,7 +436,10 @@ void NativePane::context_rows(){
     const std::string access=netease?netease_access:youtube_access;
     if(page==Page::library){
         if(youtube) {
-            if(netease)action(title,"links.add","Add copied link","Copy a NetEase Cloud Music song or playlist link, then select this option to add it.\n\n"+access);
+            if(netease){
+                action(title,"links.add","Add copied link","Copy a NetEase Cloud Music song or playlist link, then select this option to add it.\n\n"+access);
+                action(title,"netease.login","Check login status","Check netease-cookies.txt and show whether your NetEase Cloud Music account is signed in.\n\nVIP songs need a valid cookie with MUSIC_U; without one they play as 30-second previews.");
+            }
             else action(title,"links.add","Add copied link","Copy a YouTube, YouTube Music or SoundCloud song/playlist link, then select this option to add it.\n\n"+access);
         }
         else action(title,"files.folder","Open music folder","Add songs to this folder, then refresh the list.");
@@ -479,6 +482,7 @@ void NativePane::library_event(const std::string& id){
     const auto retry_action=netease?a.netease_retry:a.retry;
     if(id=="list" || id=="no"){back();return;}
     if(id=="files.folder" && a.folder)menu.message=a.folder();
+    if(id=="netease.login" && a.netease_login_check)menu.message=a.netease_login_check();
     if(id=="refresh" || id=="links.add"){
         if(id=="links.add" && add_action)menu.message=add_action();
         else menu.message="List refreshed.";

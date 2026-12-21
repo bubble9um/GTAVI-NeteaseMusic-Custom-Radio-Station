@@ -450,6 +450,7 @@ Menu::Rows Menu::rows() const {
     };
     if (page == 2) {
         add(netease ? "Add copied NetEase Cloud Music link" : "Add copied YouTube / SoundCloud link", "add");
+        if (netease) add("Check login status","@login");
         const auto &list = netease ? act.netease_links : act.links;
         const auto &status = netease ? act.netease_link_status : act.link_status;
         if (list) for (auto &l : list())
@@ -862,6 +863,8 @@ void Menu::choose() {
     } else if (page==2) {
         if (id == "add")
             message = netease ? (act.netease_add ? act.netease_add() : std::string()) : act.add();
+        else if (id == "@login")
+            message = act.netease_login_check ? act.netease_login_check() : std::string();
         else {
             url = id;
             linkname = item.label;

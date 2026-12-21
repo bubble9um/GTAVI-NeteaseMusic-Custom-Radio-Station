@@ -927,29 +927,46 @@ std::string utf8_cut(const std::string& s, int max_chars)
 }
 
 const char kDefaultYoutube[] =
-    "# GTA6 Custom Radio - YouTube / YouTube Music / SoundCloud links\n"
+    "# GTA6 自定义电台 - YouTube / YouTube Music / SoundCloud 链接\n"
     "#\n"
-    "# One link per line: a playlist, an album or a single video/song. YouTube Music and SoundCloud\n"
-    "# links work too. NetEase Cloud Music links go in netease.txt instead.\n"
-    "# Each link is a music source on the Custom station (switch with the source button shown in the\n"
-    "# controls box while the radio wheel is open, or Page Down).\n"
-    "# You can put a name before a link:\n"
-    "#   Chill Mix=https://music.youtube.com/playlist?list=...\n"
-    "# Lines starting with # are ignored. Changes count while the game runs: a link you put in is added\n"
-    "# and a link you take out leaves Custom, a second or two after you save the file.\n"
+    "# 每行一条链接：YouTube 播放列表、专辑或视频，或 SoundCloud 歌曲/歌单/艺人页面。\n"
+    "# YouTube Music 链接同样支持；网易云音乐链接请写到 netease.txt，不要写在这里。\n"
+    "# 每条链接都会成为 Custom 电台下的一个音乐源（可在电台轮盘打开时按画面提示的切换源按键切换，\n"
+    "# 或按 Page Down）。\n"
+    "# 可以在链接前写名称：\n"
+    "#    Chill Mix=https://music.youtube.com/playlist?list=...\n"
+    "# 以 # 开头的行会被忽略。游戏运行中修改也会生效：保存文件后一两秒内，新加的链接会加入 Custom，\n"
+    "# 删掉的链接会从 Custom 移除。\n"
     "\n";
 
 const char kDefaultNetease[] =
-    "# GTA6 Custom Radio - NetEase Cloud Music links\n"
+    "# GTA6 自定义电台 - 网易云音乐链接\n"
     "#\n"
-    "# One link per line: a song, playlist, album or artist from music.163.com.\n"
-    "# Each link is a music source on the Custom station (switch with the source button shown in the\n"
-    "# controls box while the radio wheel is open, or Page Down).\n"
-    "# You can put a name before a link:\n"
-    "#   My Mix=https://music.163.com/playlist?id=...\n"
-    "# Lines starting with # are ignored. Changes count while the game runs: a link you put in is added\n"
-    "# and a link you take out leaves Custom, a second or two after you save the file.\n"
+    "# 每行一条链接：music.163.com 的歌曲、歌单、专辑或歌手。\n"
+    "# 歌曲和歌单必须是公开的。链接必须来自 music.163.com。\n"
+    "# 每条链接都会成为 Custom 电台下的一个音乐源（可在电台轮盘打开时按画面提示的切换源按键切换，\n"
+    "# 或按 Page Down）。\n"
+    "# 可以在链接前写名称：\n"
+    "#    Favorites=https://music.163.com/#/playlist?id=...\n"
+    "# 以 # 开头的行会被忽略。游戏运行中修改也会生效：保存文件后一两秒内，新加的链接会加入 Custom，\n"
+    "# 删掉的链接会从 Custom 移除。\n"
+    "# VIP 歌曲需要登录 Cookie：把浏览器导出的 Cookie 放进 netease-cookies.txt（可选，详见 README.txt）。\n"
+    "# 原来写在 youtube.txt 里的网易云链接会在启动时自动迁移到这里。\n"
     "\n";
+
+const char kDefaultNeteaseCookies[] =
+    "# Netscape HTTP Cookie File\n"
+    "# GTA6 自定义电台 - 网易云音乐登录（可选，用于播放 VIP 歌曲）\n"
+    "#\n"
+    "# 没有登录 Cookie 时，网易云会把 VIP 歌曲只播放 30 秒试听片段。\n"
+    "# 1. 在浏览器打开 https://music.163.com 并登录账号。\n"
+    "# 2. 用浏览器扩展把该站点的 Cookie 导出为 Netscape 格式的 cookies.txt。\n"
+    "# 3. 用导出的文件内容整个替换本文件（保留最上面的 Netscape 首行；不要把 Cookie 行追加在下面）。\n"
+    "#    导出的内容必须包含 MUSIC_U（通常还有 __csrf）；yt-dlp 只会对网易云链接使用 --cookies。\n"
+    "# 如果手动写文件，每一行字段之间必须是 Tab，且第一行不能删。\n"
+    "# 在游戏里：Sources > NetEase Cloud Music > Check login status 可检查是否生效。\n"
+    "# 修改本文件后请重启游戏；旧的 30 秒试听片段缓存会被自动清理一次。\n"
+    "# 请妥善保管本文件：拿到它的人可以使用你的网易云账号。\n";
 
 // Use a stable identity for maps, but keep original links in the file, UI, and downloader.
 static std::string youtube_key(const std::string &url) {
@@ -994,24 +1011,23 @@ std::vector<fm::Station> load_netease(const std::wstring& path, bool* loaded = n
 }
 
 const char kDefaultPlex[] =
-    "# GTA6 Custom Radio - Plex Media Server\n"
+    "# GTA6 自定义电台 - Plex 媒体服务器\n"
     "#\n"
-    "# Plays the music on your Plex server on the Custom station. Fill in server= and token= below,\n"
-    "# then restart the game.\n"
+    "# 在 Custom 电台播放你 Plex 服务器上的音乐。填写下面的 server= 和 token=，然后重启游戏。\n"
     "#\n"
-    "# server: where Plex is, with its port, e.g. http://192.168.1.20:32400\n"
-    "#   (http://127.0.0.1:32400 when Plex runs on this PC).\n"
-    "# token: your Plex token. To find it: open Plex in a browser (app.plex.tv), open a song's ... menu >\n"
-    "#   Get Info > View XML. The address of the page that opens ends with X-Plex-Token=<your token>.\n"
-    "#   Keep it to yourself: it lets anyone use your Plex server.\n"
+    "# server：Plex 的地址和端口，例如 http://192.168.1.20:32400\n"
+    "#   （如果 Plex 运行在本机，则填 http://127.0.0.1:32400）。\n"
+    "# token：你的 Plex 令牌。获取方法：在浏览器打开 Plex（app.plex.tv），打开某首歌的 ... 菜单 >\n"
+    "#   Get Info > View XML，打开页面的地址末尾就是 X-Plex-Token=<你的令牌>。\n"
+    "#   请勿泄露：拿到它的人可以使用你的 Plex 服务器。\n"
     "#\n"
-    "# Then the music sources, one per line. Each is a source on Custom:\n"
-    "#   *          every music playlist on the server (what you get when no line is given)\n"
-    "#   library    all the music in your Plex music libraries, shuffled\n"
-    "#   Road Trip  a music playlist, by its name\n"
+    "# 下面是音乐源，每行一个，每个都会成为 Custom 上的一个源：\n"
+    "#   *          服务器上的所有音乐播放列表（不写任何行时的默认值）\n"
+    "#   library    你 Plex 音乐库里的全部音乐，随机播放\n"
+    "#   Road Trip  按名称指定的音乐播放列表\n"
     "#\n"
-    "# Songs are downloaded from the server as they come up and kept in cache\\plex, up to cache_mb MB.\n"
-    "# Lines starting with # are ignored.\n"
+    "# 歌曲播放时会从服务器下载，并保存在 cache\\plex，最多占用 cache_mb MB。\n"
+    "# 以 # 开头的行会被忽略。\n"
     "\n"
     "server=\n"
     "token=\n"
@@ -3669,6 +3685,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     }
     write_text_if_missing(dir + L"\\youtube.txt", kDefaultYoutube);
     write_text_if_missing(dir + L"\\netease.txt", kDefaultNetease);
+    write_text_if_missing(dir + L"\\netease-cookies.txt", kDefaultNeteaseCookies);
     // Older installs kept NetEase links in youtube.txt: move them to their own file before loading.
     const bool links_migrated = migrate_netease_links(dir);
     std::vector<std::string> yt_urls, ne_urls;

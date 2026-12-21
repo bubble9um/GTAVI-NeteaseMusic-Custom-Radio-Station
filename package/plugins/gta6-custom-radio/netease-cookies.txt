@@ -1,0 +1,12 @@
+# Netscape HTTP Cookie File
+# GTA6 自定义电台 - 网易云音乐登录（可选，用于播放 VIP 歌曲）
+#
+# 没有登录 Cookie 时，网易云会把 VIP 歌曲只播放 30 秒试听片段。
+# 1. 在浏览器打开 https://music.163.com 并登录账号。
+# 2. 用浏览器扩展把该站点的 Cookie 导出为 Netscape 格式的 cookies.txt。
+# 3. 用导出的文件内容整个替换本文件（保留最上面的 Netscape 首行；不要把 Cookie 行追加在下面）。
+#    导出的内容必须包含 MUSIC_U（通常还有 __csrf）；yt-dlp 只会对网易云链接使用 --cookies。
+# 如果手动写文件，每一行字段之间必须是 Tab，且第一行不能删。
+# 在游戏里：Sources > NetEase Cloud Music > Check login status 可检查是否生效。
+# 修改本文件后请重启游戏；旧的 30 秒试听片段缓存会被自动清理一次。
+# 请妥善保管本文件：拿到它的人可以使用你的网易云账号。
