@@ -3,6 +3,7 @@
 #include "overlay.hpp"
 #include "menu_theme.hpp"
 #include "menu_prompts.hpp"
+#include "ui_zh.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -229,7 +230,7 @@ Cards layout(const OverlayState& s,float sw,float sh,bool controls,bool playing,
     const float column=sw*.315f;
     auto& c=out.controls;
     if(controls && !s.controls.empty()){
-        const auto head=fit(heading,s.controls_title,column-2*pad);
+        const auto head=fit(heading,caption(ui::zh(s.controls_title)),column-2*pad);
         const float top=head.height+pad*1.55f, endPad=pad*.55f;
         float row=em*1.78f;
         const float size=em*1.52f;
@@ -269,7 +270,7 @@ Cards layout(const OverlayState& s,float sw,float sh,bool controls,bool playing,
         }
         const float textLimit=std::min(sw*.18f,std::max(2*em,column-2*pad-gap-right));
         for(size_t i=0;i<lines.size();++i){
-            lines[i].action=fit(body,caption(s.controls[i].action),textLimit,.94f);
+            lines[i].action=fit(body,caption(ui::zh(s.controls[i].action)),textLimit,.94f);
             left=std::max(left,lines[i].action.width);
         }
         c.w=std::ceil(2*pad+std::max(head.width,left+gap+right));

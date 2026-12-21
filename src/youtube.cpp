@@ -30,13 +30,18 @@ using json::JsonParser;
 
 LogFn g_log = nullptr;
 YtConfig g_cfg;
-std::wstring g_tools, g_cache;
+std::wstring g_tools, g_cache, g_cache_yt, g_cache_ne;
 std::atomic<bool> g_ready{false};
 std::atomic<bool> g_quit{false};
 std::thread g_setup, g_cacher;
 std::mutex g_mu;
 std::condition_variable g_cv;
-int g_cache_mb=2048; // cache policy, pins and queues are protected by g_mu
+int g_cache_mb=2048, g_ne_cache_mb=2048; // cache policy, pins and queues are protected by g_mu
+// NetEase audio lives in cache\netease-cache with its own limit; YouTube / SoundCloud in cache\youtube-cache.
+static const std::wstring& cache_dir_for(const std::string& id)
+{
+    return netease_track(id) ? g_cache_ne : g_cache_yt;
+}
 bool g_prune=false, g_deferred_prune=false;
 std::map<std::string,int> g_pinned;
 std::deque<std::string> g_queue;              // songs waiting to be cached
@@ -601,13 +606,13 @@ std::vector<YtTrack> list(const std::string& url, std::string* name = nullptr, b
 }
 
 // ---- disk cache -----------------------------------------------------------------------------
-void prune_cache()
+static void prune_dir(const std::wstring& dir, int limit_mb)
 {
     struct F { std::wstring path; std::string id; unsigned long long size; FILETIME used; };
     std::vector<F> files;
     unsigned long long total = 0;
     WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((g_cache + L"\\*").c_str(), &fd);
+    HANDLE h = FindFirstFileW((dir + L"\\*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return;
     do {
         if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) continue;
@@ -622,17 +627,23 @@ void prune_cache()
         const auto ext=n.substr(dot+1);
         if (ext!="webm" && ext!="m4a" && ext!="mp4" && ext!="opus" && ext!="ogg" && ext!="mp3" && ext!="aac") continue;
         const unsigned long long sz = (unsigned long long)fd.nFileSizeHigh << 32 | fd.nFileSizeLow;
-        files.push_back({g_cache + L"\\" + fd.cFileName, id, sz, fd.ftLastWriteTime});
+        files.push_back({dir + L"\\" + fd.cFileName, id, sz, fd.ftLastWriteTime});
         total += sz;
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     std::sort(files.begin(), files.end(), [](const F& a, const F& b) { return CompareFileTime(&a.used, &b.used) < 0; });
     for (const F& f : files) {
         std::lock_guard<std::mutex> lk(g_mu);
-        if (g_quit || !g_cache_mb || total <= ((unsigned long long)g_cache_mb << 20)) break;
+        if (g_quit || !limit_mb || total <= ((unsigned long long)limit_mb << 20)) break;
         if (g_pinned.count(f.id)) { g_deferred_prune=true; continue; }
         if (DeleteFileW(f.path.c_str())) total -= f.size;
     }
+}
+
+void prune_cache()
+{
+    prune_dir(g_cache_yt, g_cache_mb);
+    prune_dir(g_cache_ne, g_ne_cache_mb);
 }
 
 unsigned long long file_size(const std::wstring& path)
@@ -658,14 +669,14 @@ void touch(const std::wstring& path)
 // songs it saves aren't trimmed away again. Called with g_mu held.
 unsigned long long preload_limit()
 {
-    unsigned long long limit = ((unsigned long long)g_cache_mb << 20) / 20 * 19;
+    unsigned long long limit = ((unsigned long long)std::max(g_cache_mb, g_ne_cache_mb) << 20) / 20 * 19;
     if (g_pre.mode == 2) limit = std::min(limit, (unsigned long long)std::max(0, g_pre.mb) << 20);
     return limit;
 }
 
 bool preload_pending() // with g_mu held
 {
-    return g_pre.mode && !g_pre.done && g_cache_mb && g_ready && g_pre.pos < g_pre.ids.size();
+    return g_pre.mode && !g_pre.done && (g_cache_mb || g_ne_cache_mb) && g_ready && g_pre.pos < g_pre.ids.size();
 }
 
 void finish_preload(const char* why) // with g_mu held
@@ -690,7 +701,8 @@ std::string next_preload()
             gen = g_pre.gen;
         }
         std::wstring have;
-        bool skip = id.empty() || server_songs(id) || is_trial_id(id);
+        bool skip = id.empty() || server_songs(id) || is_trial_id(id) ||
+                    !(netease_track(id) ? g_ne_cache_mb : g_cache_mb);
         {
             std::lock_guard<std::mutex> lk(g_mu);
             skip = skip || g_pre.failed.count(id);
@@ -744,9 +756,10 @@ void cacher()
         }
         struct Done { ~Done() { std::lock_guard<std::mutex> lk(g_mu); g_downloading.clear(); } } done;
         if (is_trial_id(id)) continue;
+        const bool ne_id = netease_track(id);
+        if (!(ne_id ? g_ne_cache_mb : g_cache_mb)) continue;
         std::wstring have;
         if (yt_cached(id, have)) continue;
-        const bool ne_id = netease_track(id);
         std::string out;
         DWORD code = 1;
         const auto t0 = GetTickCount64();
@@ -755,7 +768,7 @@ void cacher()
         // cookie can be told apart from a genuinely short track.
         // --print implies --simulate, so --no-simulate keeps the actual download.
         if (ne_id) dl += L" --print duration --no-simulate";
-        dl += L" -o " + q(g_cache + L"\\" + widen(id) + L".%(ext)s") + L" " + q(widen(yt_page_url(id)));
+        dl += L" -o " + q(cache_dir_for(id) + L"\\" + widen(id) + L".%(ext)s") + L" " + q(widen(yt_page_url(id)));
         run(ytdlp_cmd(dl), out, 600000, &code);
         const double secs = (GetTickCount64() - t0) / 1000.0;
         if (yt_cached(id, have)) {
@@ -968,11 +981,55 @@ void setup(std::vector<std::string> urls, std::function<void(int, std::vector<Yt
 
 } // namespace
 
-void yt_cache_init(const std::wstring& dir,int mb)
+// Move old cache files from cache\ into the two per-source folders. Only known song files move;
+// the marker, plex/subsonic folders and unrelated user files stay where they are.
+static void migrate_cache_dirs(const std::wstring& root, const std::wstring& cache,
+                               const std::wstring& yt, const std::wstring& ne)
+{
+    CreateDirectoryW(yt.c_str(), nullptr);
+    CreateDirectoryW(ne.c_str(), nullptr);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((cache + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    int moved_ne = 0, moved_yt = 0;
+    do {
+        if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        const std::wstring n = fd.cFileName;
+        const size_t dot = n.find_last_of(L'.');
+        if (dot == std::wstring::npos || dot == 0) continue;
+        const std::wstring ext = n.substr(dot);
+        if (ext != L".mp3" && ext != L".m4a" && ext != L".webm" && ext != L".mp4" &&
+            ext != L".opus" && ext != L".ogg" && ext != L".aac") continue;
+        const std::string id = narrow(n.substr(0, dot));
+        const bool is_ne = netease_track(id);
+        const bool is_sc = soundcloud_track(id);
+        const bool is_yt = id.size() == 11 &&
+            id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos;
+        if (!is_ne && !is_sc && !is_yt) continue;
+        const std::wstring from = cache + L"\\" + n;
+        const std::wstring to = (is_ne ? ne : yt) + L"\\" + n;
+        if (MoveFileW(from.c_str(), to.c_str())) {
+            if (is_ne) ++moved_ne; else ++moved_yt;
+        } else if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            DeleteFileW(from.c_str()); // the destination already has that song
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    (void)root;
+    if (moved_ne || moved_yt)
+        L("youtube: moved %d NetEase and %d YouTube / SoundCloud cached song(s) into separate folders",
+          moved_ne, moved_yt);
+}
+
+void yt_cache_init(const std::wstring& dir,int mb,int ne_mb)
 {
     if (g_cacher.joinable()) return; // called on the game thread
     g_cache=dir+L"\\cache";
+    g_cache_yt=g_cache+L"\\youtube-cache";
+    g_cache_ne=g_cache+L"\\netease-cache";
+    migrate_cache_dirs(dir, g_cache, g_cache_yt, g_cache_ne);
     g_cache_mb=std::max(0,mb);
+    g_ne_cache_mb=std::max(0,ne_mb);
     g_quit=false;
     g_cacher=std::thread(cacher);
 }
@@ -986,6 +1043,19 @@ void yt_set_cache_limit(int mb)
     g_prune=mb>0; // Off stops new caching; keep finished files and let the current transfer finish.
     if (!mb) g_queue.clear();
     ++g_pre.gen; g_pre.pos=0; g_pre.count=0; g_pre.bytes=0;   // recount against the new limit
+    g_cv.notify_all();
+}
+
+void yt_set_netease_cache_limit(int mb)
+{
+    std::lock_guard<std::mutex> lk(g_mu);
+    mb=std::max(0,mb);
+    if (mb==g_ne_cache_mb) return;
+    g_ne_cache_mb=mb;
+    g_prune=true;
+    if (!mb)
+        for (auto it=g_queue.begin(); it!=g_queue.end();)
+            it = netease_track(*it) ? g_queue.erase(it) : std::next(it);
     g_cv.notify_all();
 }
 
@@ -1021,7 +1091,7 @@ void yt_preload(const std::string& source,const std::vector<std::string>& all)
     g_pre.source=source;
     g_pre.ids=upcoming;
     g_pre.pos=0; g_pre.count=0; g_pre.bytes=0; ++g_pre.gen;
-    g_pre.done=!g_pre.mode || !g_cache_mb || upcoming.empty();
+    g_pre.done=!g_pre.mode || (g_cache_mb<=0 && g_ne_cache_mb<=0) || upcoming.empty();
     if (!g_pre.done)
         L("youtube: preloading %s (%s)", source.c_str(),
           g_pre.mode==1 ? (std::to_string(g_pre.songs)+" songs").c_str() : (std::to_string(g_pre.mb)+" MiB").c_str());
@@ -1034,7 +1104,7 @@ void yt_pin_cache(const std::string& id,bool pin)
     if (pin) ++g_pinned[id];
     else if (auto it=g_pinned.find(id);it!=g_pinned.end() && --it->second==0) {
         g_pinned.erase(it);
-        if (g_deferred_prune && g_cache_mb) { g_prune=true; g_cv.notify_one(); }
+        if (g_deferred_prune && (g_cache_mb || g_ne_cache_mb)) { g_prune=true; g_cv.notify_one(); }
     }
 }
 
@@ -1044,7 +1114,7 @@ void yt_start(LogFn log, const YtConfig& cfg, std::vector<std::string> urls,
     g_log = log;
     g_cfg = cfg;
     g_tools = cfg.dir + L"\\tools";
-    yt_cache_init(cfg.dir,cfg.cache_mb);
+    yt_cache_init(cfg.dir,cfg.cache_mb,cfg.netease_cache_mb);
     CreateDirectoryW(g_cache.c_str(), nullptr);
     g_quit = false;
     g_started = true;
@@ -1082,7 +1152,7 @@ std::string netease_login_message(const std::wstring& cookie_path)
 
 int netease_clear_trial_cache(const std::wstring& dir)
 {
-    const std::wstring cache = dir + L"\\cache";
+    const std::wstring cache = dir + L"\\cache\\netease-cache";
     const std::wstring ffmpeg_exe = dir + L"\\tools\\ffmpeg.exe";
     if (!exists(ffmpeg_exe)) return -1;
     std::vector<std::wstring> files;
@@ -1145,7 +1215,8 @@ bool yt_cached(const std::string& id, std::wstring& path)
     if (SongCache* songs = server_songs(id)) return songs->cached(id, path);
     if (id.empty() || g_cache.empty() || is_trial_id(id)) return false;
     WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((g_cache + L"\\" + widen(id) + L".*").c_str(), &fd);
+    const std::wstring& dir = cache_dir_for(id);
+    HANDLE h = FindFirstFileW((dir + L"\\" + widen(id) + L".*").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) return false;
     bool ok = false;
     do {
@@ -1154,7 +1225,7 @@ bool yt_cached(const std::string& id, std::wstring& path)
         const std::wstring ext = dot == std::wstring::npos ? L"" : n.substr(dot);
         if (ext == L".part" || ext == L".ytdl" || ext == L".temp" || n.find(L".part-") != std::wstring::npos) continue;
         if (fd.nFileSizeLow == 0 && fd.nFileSizeHigh == 0) continue;
-        path = g_cache + L"\\" + n;
+        path = dir + L"\\" + n;
         ok = true;
     } while (!ok && FindNextFileW(h, &fd));
     FindClose(h);
@@ -1184,10 +1255,12 @@ void yt_prefetch(const std::vector<std::string>& ids)
     for (const auto& [songs, list] : servers) songs->prefetch(list);
     if (youtube.empty() || !g_ready) return;
     std::lock_guard<std::mutex> lk(g_mu);
-    if (!g_cache_mb || g_quit) return;
-    for (const auto& id : youtube)
-        if (!id.empty() && !is_trial_id(id) && std::find(g_queue.begin(), g_queue.end(), id) == g_queue.end())
-            g_queue.push_back(id);
+    if (g_quit) return;
+    for (const auto& id : youtube) {
+        const int limit = netease_track(id) ? g_ne_cache_mb : g_cache_mb;
+        if (id.empty() || !limit || is_trial_id(id)) continue;
+        if (std::find(g_queue.begin(), g_queue.end(), id) == g_queue.end()) g_queue.push_back(id);
+    }
     while (g_queue.size() > 4) g_queue.pop_front();
     g_cv.notify_all();
 }

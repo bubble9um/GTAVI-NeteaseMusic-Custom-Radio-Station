@@ -56,7 +56,7 @@ static std::vector<std::string> split(const std::string &s) {
     return v;
 }
 static bool numeric(const Field &f) { return f.kind == "int" || f.kind == "float"; }
-static bool cache_size(const Field &f) { return f.key=="youtube_cache_mb"; }
+static bool cache_size(const Field &f) { return f.key=="youtube_cache_mb" || f.key=="netease_cache_mb"; }
 // The preload size is bounded by the cache, not by its catalog range: use the editor.
 static bool inline_number(const Field &f) {
     return numeric(f) && !cache_size(f) && f.key!="youtube_preload_mb" && f.high>f.low;
@@ -112,7 +112,7 @@ static std::string unit(const Field &f) {
     if (k == "scrub_step_seconds" || k == "vol_bar_seconds" || k == "now_playing_seconds" ||
         k == "pause_hold_seconds" || k == "repeat_hold_seconds" || k == "source_hold_seconds")
         return " s";
-    if (k == "youtube_cache_mb" || k == "youtube_preload_mb")
+    if (k == "youtube_cache_mb" || k == "netease_cache_mb" || k == "youtube_preload_mb")
         return " MiB";
     if (k == "level_target")
         return " LUFS";
@@ -176,7 +176,7 @@ static std::string inline_position(const Field &f,float x) {
 }
 static double step(const Field &f) {
     const auto &k = f.key;
-    if (k == "youtube_cache_mb")
+    if (k == "youtube_cache_mb" || k == "netease_cache_mb")
         return 256;
     if (k == "youtube_preload_mb")
         return 50;
@@ -332,7 +332,7 @@ bool Menu::binding_xbox() const {
 void Menu::reload_after(const Field &f) {
     // Choosing a preset replaces every binding the rows show; reread them all. A smaller
     // cache can lower the preload size with it.
-    if ((f.key != "controls_preset" && f.key != "youtube_cache_mb") || !act.load) return;
+    if ((f.key != "controls_preset" && f.key != "youtube_cache_mb" && f.key != "netease_cache_mb") || !act.load) return;
     std::map<std::string, std::string> fresh;
     if (act.load(fresh)) data = std::move(fresh);
 }

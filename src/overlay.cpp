@@ -9,6 +9,7 @@
 #include "hud_font.hpp"
 #include "logo_off.hpp"
 #include "menu_stock_assets.hpp"
+#include "ui_zh.hpp"
 
 #include <windows.h>
 
@@ -247,15 +248,16 @@ TextPicture* system_text(const fm::UiBridge* b, const std::string& t, int px)
     pic.text = t;
     pic.px = px;
     pic.used = clock;
+    const std::string z = ui::zh(t);
     const std::wstring w = [&] {
-        const int n = MultiByteToWideChar(CP_UTF8, 0, t.data(), (int)t.size(), nullptr, 0);
+        const int n = MultiByteToWideChar(CP_UTF8, 0, z.data(), (int)z.size(), nullptr, 0);
         std::wstring out(n > 0 ? n : 0, L'\0');
-        if (n > 0) MultiByteToWideChar(CP_UTF8, 0, t.data(), (int)t.size(), out.data(), n);
+        if (n > 0) MultiByteToWideChar(CP_UTF8, 0, z.data(), (int)z.size(), out.data(), n);
         return out;
     }();
     if (HDC dc = CreateCompatibleDC(nullptr)) {
         HFONT f = CreateFontW(-px, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                              CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+                              CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, ui::ui_font_face());
         HGDIOBJ old_font = f ? SelectObject(dc, f) : nullptr;
         RECT r{0, 0, 0, 0};
         DrawTextW(dc, w.c_str(), (int)w.size(), &r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
@@ -292,7 +294,9 @@ TextPicture* system_text(const fm::UiBridge* b, const std::string& t, int px)
         if (f) DeleteObject(f);
         DeleteDC(dc);
     }
-    if (cache.size() >= 6) {
+    // Chinese HUD captions are all cached pictures. Keep enough slots for the whole controls
+    // legend plus the Now Playing card; a small cache evicts and re-uploads them every frame.
+    if (cache.size() >= 64) {
         auto oldest = std::min_element(cache.begin(), cache.end(), [](const auto& a, const auto& b) { return a.used < b.used; });
         if (oldest->canvas && b->destroy_canvas) b->destroy_canvas(b->ctx, oldest->canvas);
         cache.erase(oldest);
@@ -331,8 +335,9 @@ void blit_cover(Canvas& c, const hud::Card& card, float fade)
 }
 
 std::wstring hud_text(const std::string& s){
-    std::wstring w(s.size(),0);
-    if(!s.empty())w.resize(MultiByteToWideChar(CP_UTF8,0,s.data(),int(s.size()),w.data(),int(w.size())));
+    const std::string z = ui::zh(s);
+    std::wstring w(z.size(),0);
+    if(!z.empty())w.resize(MultiByteToWideChar(CP_UTF8,0,z.data(),int(z.size()),w.data(),int(z.size())));
     return w;
 }
 // Text size with a font, measured on a scratch DC.
@@ -654,7 +659,7 @@ void run()
             const std::string& t = s.lyric_text;
             const int lpx = std::max(12, (int)std::lround(rc.bottom * s.lyric_size));
             const bool cjk = std::any_of(t.begin(), t.end(), [](unsigned char c) { return c >= 0x80; });
-            std::wstring face = cjk ? std::wstring(L"Microsoft YaHei UI") : std::wstring(L"Segoe UI");
+            std::wstring face = cjk ? std::wstring(ui::ui_font_face()) : std::wstring(L"Segoe UI");
             if (!s.lyric_font.empty()) face = hud_text(s.lyric_font);
             if (lpx != lyfont_px || !lyfont || face != lyfont_face || s.lyric_weight != lyfont_weight ||
                 s.lyric_italic != lyfont_italic) {

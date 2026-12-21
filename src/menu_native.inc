@@ -61,6 +61,7 @@ constexpr Placement settings_order[]={
     {"level_target",advanced_tab,"Audio","Target loudness"},
     {"now_playing_seconds",advanced_tab,"Playback","Now Playing time (ms)"},
     {"youtube_cache_mb",advanced_tab,"YouTube","Cache size (MiB)"},
+    {"netease_cache_mb",advanced_tab,"NetEase","Cache size (MiB)"},
     {"youtube_preload",advanced_tab,"YouTube","Preload"},
     {"youtube_preload_songs",advanced_tab,"YouTube","Preload songs"},
     {"youtube_preload_mb",advanced_tab,"YouTube","Preload size (MiB)"},

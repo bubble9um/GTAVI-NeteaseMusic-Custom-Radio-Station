@@ -53,7 +53,8 @@ struct YtConfig {
     std::wstring dir;           // plugins\gta6-custom-radio
     bool auto_download = true;  // fetch missing tools
     bool auto_update = true;    // run yt-dlp -U once per start
-    int cache_mb = 2048;        // song cache size limit (0 = don't cache)
+    int cache_mb = 2048;        // YouTube / SoundCloud cache size limit (0 = don't cache)
+    int netease_cache_mb = 2048; // NetEase cache has its own folder and limit
 };
 
 // Starts a background thread: makes sure the tools are there, then lists every link and calls
@@ -68,8 +69,9 @@ bool yt_started();
 void yt_add(const std::string& url, std::function<void(std::vector<YtTrack>, std::string)> done, bool retry_tools=false);
 
 // Independent of the downloader: resizing an existing cache never starts a network job.
-void yt_cache_init(const std::wstring& dir,int mb);
+void yt_cache_init(const std::wstring& dir,int mb,int ne_mb);
 void yt_set_cache_limit(int mb);
+void yt_set_netease_cache_limit(int mb);
 void yt_pin_cache(const std::string& id,bool pin);
 bool yt_tools_ready();
 // A finished cached copy of the song, if there is one.

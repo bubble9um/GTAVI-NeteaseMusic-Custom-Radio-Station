@@ -212,6 +212,7 @@ struct Config {
     float car_muffle = 0.5f;                          // 0-1, how muffled the car sounds from outside
     bool yt_auto_download = true, yt_auto_update = true;
     int  yt_cache_mb = 2048;
+    int  ne_cache_mb = 2048;                          // NetEase cache has its own folder and limit
     int  yt_preload = 0;                              // 0 off, 1 a number of songs, 2 a size
     int  yt_preload_songs = 50, yt_preload_mb = 500;
     bool spotify = true;                              // "Spotify" source on Custom
@@ -487,6 +488,8 @@ const char kDefaultIni[] =
     "youtube_auto_update=1\n"
     "; YouTube cache in MiB (0 = off). Check free disk space before exceeding 16384 MiB (16 GiB).\n"
     "youtube_cache_mb=2048\n"
+    "; NetEase Cloud Music cache in MiB (0 = off), kept in cache\\netease-cache.\n"
+    "netease_cache_mb=2048\n"
     "; Preload: when a YouTube source starts playing, save many of its upcoming songs first, then go\n"
     "; back to saving the next few. off | songs (youtube_preload_songs songs) | size (youtube_preload_mb\n"
     "; MiB, never more than the cache). Saved songs count. Runs once per source each game session.\n"
@@ -798,6 +801,7 @@ Config parse_config(const std::string& text)
         else if (k == "YOUTUBE_AUTO_DOWNLOAD") c.yt_auto_download = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_AUTO_UPDATE") c.yt_auto_update = atoi(v.c_str()) != 0;
         else if (k == "YOUTUBE_CACHE_MB") c.yt_cache_mb = atoi(v.c_str());
+        else if (k == "NETEASE_CACHE_MB") c.ne_cache_mb = atoi(v.c_str());
         else if (k == "YOUTUBE_PRELOAD") c.yt_preload = upper(v) == "SONGS" ? 1 : upper(v) == "SIZE" ? 2 : 0;
         else if (k == "YOUTUBE_PRELOAD_SONGS") c.yt_preload_songs = std::clamp(atoi(v.c_str()), 1, 1000);
         else if (k == "YOUTUBE_PRELOAD_MB") c.yt_preload_mb = std::clamp(atoi(v.c_str()), 50, 1000000);
@@ -2108,6 +2112,7 @@ fm::YtConfig yt_config()
     yc.auto_download = g_cfg.yt_auto_download;
     yc.auto_update = g_cfg.yt_auto_update;
     yc.cache_mb = g_cfg.yt_cache_mb;
+    yc.netease_cache_mb = g_cfg.ne_cache_mb;
     return yc;
 }
 
@@ -3817,7 +3822,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if(pending_source.empty() && g_saved_id.empty() && !g_saved_source.empty() &&
        narrow(stations[start].name)==g_saved_source)g_saved_id=source_ids[start];
     logf("custom-radio: Custom starts on its last source: %s", narrow(stations[start].name).c_str());
-    fm::yt_cache_init(dir,g_cfg.yt_cache_mb);
+    fm::yt_cache_init(dir,g_cfg.yt_cache_mb,g_cfg.ne_cache_mb);
     fm::yt_set_preload(g_cfg.yt_preload,g_cfg.yt_preload_songs,g_cfg.yt_preload_mb);
     {
         fm::LevelConfig lc;

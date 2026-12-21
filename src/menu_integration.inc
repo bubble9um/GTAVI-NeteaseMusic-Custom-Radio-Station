@@ -50,6 +50,7 @@ static void apply_live_option(const fm::menu::Field& f) {
     if (f.key=="level_songs" || f.key=="level_mode" || f.key=="level_target")
         fm::level_configure({g_cfg.level_songs,g_cfg.level_target,g_cfg.level_album});
     if (f.key=="youtube_cache_mb") fm::yt_set_cache_limit(g_cfg.yt_cache_mb);
+    if (f.key=="netease_cache_mb") fm::yt_set_netease_cache_limit(g_cfg.ne_cache_mb);
     if (f.key=="youtube_cache_mb" || f.key.starts_with("youtube_preload"))
         fm::yt_set_preload(g_cfg.yt_preload,g_cfg.yt_preload_songs,g_cfg.yt_preload_mb);
     apply_spotify_option(f.key);
