@@ -38,10 +38,11 @@ GTA6 自定义电台（网易云音乐支持版）
    VISE 时可选 [2] Custom Radio only 只更新电台。Frontier 使用内置 host，
    不要重复安装 VISE。
 
-本仓库只保存源码，不直接存放编译好的 gta6-custom-radio.asi。推送到 main 时
-GitHub Actions 会编译并发布 Release（GTA6-Custom-Radio.zip 与安装器）。如果
-Releases 页面暂无附件，请按“从源码构建”自行编译，或在 GitHub 仓库 Settings >
-Actions 中启用 Actions 后触发构建。
+本仓库只保存源码，不直接存放编译好的 gta6-custom-radio.asi。构建好的安装包
+发布在 GitHub Releases 页面（GTA6-Custom-Radio.zip 与安装器），请把 ZIP 解压
+到游戏目录之外，再运行里面的安装器。如果 Releases 页面暂无附件，请按“从源码
+构建”自行编译。仓库里的 GitHub Actions 是上游的 CMake 构建流程，本 fork 暂未
+启用。
 
 快速开始
 --------

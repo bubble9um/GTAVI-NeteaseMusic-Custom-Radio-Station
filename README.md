@@ -31,7 +31,7 @@
    - 本 fork **基于 VISE v0.9.1 构建和验证**；安装器发现已有可用 VISE 时可选择 **[2] Custom Radio only** 只更新电台。
    - Frontier 用户请使用它的内置 host，不要重复安装第二份 VISE。
 
-另外，**本仓库只保存源码，不直接存放编译好的 `.asi`**。仓库里的 GitHub Actions（`.github/workflows/build.yml`）会在推送到 `main` 时自动编译并发布一个 Release（包含 `GTA6-Custom-Radio.zip` 和 `Install-GTA6-Custom-Radio.cmd`）。如果 Releases 页面暂时没有可用附件，请按文末“从源码构建”自行编译，或在 GitHub 仓库的 Actions 页面查看/触发构建（fork 仓库首次使用需要在 Settings → Actions 中启用 Actions）。
+另外，**本仓库只保存源码，不直接存放编译好的 `.asi`**。构建好的安装包通过 GitHub 的 [Releases](https://github.com/bubble9um/GTAVI-NeteaseMusic-Custom-Radio-Station/releases) 页面发布（包含 `GTA6-Custom-Radio.zip` 和 `Install-GTA6-Custom-Radio.cmd`），解压到游戏目录之外后运行里面的安装器即可。如果 Releases 页面暂时没有附件，请按文末“从源码构建”自行编译。仓库里的 `.github/workflows/build.yml` 是上游的 CMake 构建流程，本 fork 暂未启用。
 
 ## 快速开始
 
