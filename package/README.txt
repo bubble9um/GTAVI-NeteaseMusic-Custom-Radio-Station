@@ -15,13 +15,14 @@ GTA6 自定义电台（网易云音乐支持版）
   链接会在启动时自动迁移；
 - 支持 netease-cookies.txt（Netscape 格式，含 MUSIC_U）播放 VIP 歌曲，
   菜单可检查登录状态；自动识别并清理 30 秒试听缓存；
-- 默认关闭随机播放；
+- 默认关闭随机播放；移除手动播放/暂停功能，原来的暂停键改为切换随机播放并
+  立即写入 radio.ini（键盘 key_pause、手柄 pad_pause、轮盘长按 pad_wheel_pause）；
 - 缓存分目录：cache\youtube-cache 与 cache\netease-cache，新增独立限额
   netease_cache_mb；
 - 游戏内电台按键提示汉化为中文（字体优先 HarmonyOS Sans SC，缺失时回退
   Microsoft YaHei UI）；
 - 自动生成的 youtube.txt、netease.txt、netease-cookies.txt、plex.txt 为中文；
-- 修复来电状态残留导致的卡死；暂停时仍可切歌和切换来源；
+- 修复来电状态残留导致的卡死；
 - VISE 的 Custom Radio Settings 设置页保持英文（仅汉化电台画面提示）。
 
 前置条件（必读）
@@ -202,7 +203,7 @@ Gonic 需要在网页后台为客户端 GTA6CustomRadio 添加 MP3 转码配置�
 ----------
 
 - 游戏内电台按键提示（左下角控件框）已汉化为中文，显示如：自定义电台按键、
-  播放 / 暂停（长按 2 秒）、下一首、上一首、快进、快退、音量增加、音量降低、
+  切换随机播放（长按 2 秒）、下一首、上一首、快进、快退、音量增加、音量降低、
   下一个来源（长按 4 秒）等。
 - 字体优先使用系统安装的 HarmonyOS Sans SC；未安装时回退 Microsoft YaHei UI。
 - VISE 的 Custom Radio Settings 设置页仍为英文，本 fork 只汉化电台画面提示。
@@ -251,7 +252,7 @@ station_icon=-1 后重启。custom_logo= 留空则只用游戏原生图标。
 
   操作              键盘       Xbox        PlayStation
   下一首/上一首     End/Home   十字键上/下  十字键上/下
-  播放/暂停         Pause      —           —
+  切换随机播放      Pause      —           —
   快退/快进         U / O      LT / RT     L2 / R2
   音量降/升         - / =      B / Y       圆圈 / 三角
   下一个来源        Page Down  X           方块
@@ -284,7 +285,7 @@ controls_preset），修改后需要重启游戏。
   keyboard  只用键盘，不显示手柄按键。
 
 手柄预设为“长按十字键左打开轮盘”设计：轻按 Menu/View 切歌，长按 4 秒切来源，
-长按 RS/R3 2 秒暂停，长按 X/方块 2 秒重复当前歌曲，Y/B（三角/圆圈）调音量，
+长按 RS/R3 2 秒切换随机播放，长按 X/方块 2 秒重复当前歌曲，Y/B（三角/圆圈）调音量，
 RT/LT（R2/L2）快进快退。长按时长可在 Controls > Controller - Radio wheel 调整；
 控件框会显示“下一个来源（长按 4 秒）”这类提示。
 
@@ -296,9 +297,11 @@ RT/LT（R2/L2）快进快退。长按时长可在 Controls > Controller - Radio 
 
 常用技巧：
 - 音量匹配：使用游戏音频时，Custom 90% 约等于内置电台 100%（因歌而异）。
-- 顺序播放：shuffle 默认关闭；需要随机时在 Playback > Shuffle 打开。
-- 重复歌曲：播放时在轮盘长按 R3（或预设中的 X / 方块 / [）2 秒重复，再长按
-  停止；Repeat times 设置重复次数（0 = 直到手动停止）。
+- 随机 / 顺序播放：shuffle 默认关闭（顺序播放）。游戏内按原来的暂停键（键盘
+  Pause / P、轮盘长按 RS/R3 或 pad_pause）即可在随机和顺序之间来回切换，
+  并立即保存到 radio.ini。
+- 重复歌曲：播放时在轮盘长按 X / 方块（键盘 [，默认 custom 为 X）2 秒重复，
+  再长按停止；Repeat times 设置重复次数（0 = 直到手动停止）。
 - 记住进度：开启 Sources > Remember song position，重启后继续上次歌曲位置。
 - 均衡响度：Playback > Even out song volume 默认开启。
 - 世界电台：World > Genre filter 设为 Any taste 后调整 Custom Radio chance，

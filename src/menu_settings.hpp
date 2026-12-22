@@ -42,7 +42,7 @@ bool replace_file(const std::filesystem::path &, const std::string &expected, co
 // lines are ignored while it is selected. "custom" (the default) uses those lines instead.
 // The controller presets are built for the game's "hold D-pad Left" radio wheel: the left thumb
 // stays on D-pad Left, the bumpers change stations and A / Cross turns the radio off, so wheel
-// actions use Menu / View and Y / B / X under the right thumb (R3 only for the held play / pause),
+// actions use Menu / View and Y / B / X under the right thumb (R3 only for the held shuffle toggle),
 // never the D-pad, bumpers or left stick.
 struct ControlsPreset {
     std::string name;

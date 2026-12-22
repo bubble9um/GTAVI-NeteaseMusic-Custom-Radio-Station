@@ -323,7 +323,7 @@ bool replace_file(const std::filesystem::path &p, const std::string &old, const 
     }
     return true;
 }
-// Shuffle and Custom on/off stay yours under every preset: assign them any time. Repeat belongs to
+// Extra shuffle keys and Custom on/off stay yours under every preset: assign them any time. Repeat belongs to
 // the preset: on the wheel (X / Square) and on the keyboard ([); the anytime controller repeat
 // (pad_repeat) is only used with controls_preset=custom.
 static bool kept_by_user(const std::string &key) {
@@ -347,8 +347,8 @@ bool preset_binding(const std::string &key) {
 // Controller presets are for the game's hold D-pad Left wheel: the left thumb holds LEFT, so no
 // other D-pad direction is reachable, and the bumpers change stations on the open wheel. Wheel
 // actions sit under the right thumb: Menu / Options and View / Create for songs (tap) and sources
-// (hold), Y / B for volume, X / Square held for repeat, R3 held for play / pause. Repeat has its
-// own button so it never shares R3 with play / pause. Never the D-pad, the
+// (hold), Y / B for volume, X / Square held for repeat, R3 held to toggle shuffle. Repeat has its
+// own button so it never shares R3 with shuffle. Never the D-pad, the
 // bumpers, L3, or A / Cross (it turns the radio on and off on the open wheel); triggers stay the
 // fixed seek controls.
 // "Anytime" controller shortcuts stay unassigned: with the wheel closed they would fire while
@@ -366,7 +366,7 @@ const std::vector<ControlsPreset> &controls_presets() {
         const std::vector<std::pair<std::string, std::string>> keys = {
             // Fits a 60% keyboard (no Pause, Home, End, Page or arrow keys) and stays clear of the
             // Vodka runner's keys. Songs on = / - and sources on . / , as GTA V's song and station keys.
-            // Repeat on [, right of P (play / pause): a base-layer key on every 60% board.
+            // Repeat on [, right of P (toggle shuffle): a base-layer key on every 60% board.
             {"key_pause", "P"}, {"key_repeat", "["}, {"key_next_track", "="}, {"key_prev_track", "-"},
             {"key_vol_up", "0"}, {"key_vol_down", "9"}, {"key_scrub_fwd", "O"}, {"key_scrub_back", "U"},
             {"key_next_source", "."}, {"key_prev_source", ","}};

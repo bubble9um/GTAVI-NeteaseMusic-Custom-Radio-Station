@@ -18,7 +18,7 @@
 | --- | --- | --- | --- |
 | `volume` | Settings | `90` | 单独设置 Custom Radio 的音量。使用游戏音频时，Custom 90% 约等于内置电台 100%（因歌曲而异）。 |
 | `game_radio_volume` | Settings | `100` | 单独缩放内置电台音量，100% 保持原样。游戏的媒体滑块仍然生效。 |
-| `shuffle` | Settings | `0` | 随机播放本地、YouTube、Plex、Subsonic 曲目。默认关闭，按顺序播放。 |
+| `shuffle` | Settings | `0` | 随机播放本地、YouTube、Plex、Subsonic 曲目。默认关闭，按顺序播放。游戏内按原来的暂停键（`key_pause`、`pad_pause`、`pad_wheel_pause`）会切换它并写回本行。 |
 | `remember_position` | Settings | `0` | 重启后从上次歌曲和位置继续（音乐文件夹、YouTube / SoundCloud、Plex、Subsonic）。记录在 `state.ini`。 |
 | `repeat_count` | Settings | `1` | 重复歌曲时再播放几次（轮盘长按 `pad_wheel_hold_repeat`：默认 R3；预设中为 X / 方块；或 `key_repeat`）。`0` 表示一直重复到再次操作或切歌。 |
 | `radio_clock` | Settings | `1` | 切走电台或超出范围时，曲目列表继续推进。直播流和暂停状态下不计时。 |
@@ -110,7 +110,7 @@
 | `dualsense` | 使用 PlayStation 按键名称的相同手柄方案。 |
 | `keyboard` | 仅键盘快捷键，不显示手柄按键。 |
 
-预设会接管除“切换随机播放”和“Custom 开关”外的所有绑定；其他未列出的按键会被清空。预设选中时，菜单里对应绑定显示为灰色，其他 `key_*` / `pad_*` 行被忽略；`key_shuffle`、`pad_shuffle`、`key_toggle`、`pad_toggle` 始终来自你自己的设置。
+预设会接管除“额外切换随机播放”和“Custom 开关”外的所有绑定；其他未列出的按键会被清空。预设选中时，菜单里对应绑定显示为灰色，其他 `key_*` / `pad_*` 行被忽略；`key_shuffle`、`pad_shuffle`、`key_toggle`、`pad_toggle` 始终来自你自己的设置。原来的暂停键（`key_pause`、`pad_pause`、`pad_wheel_pause`）现在都用于切换随机播放，预设中的对应按键保持不变（RS / R3 / P）。
 
 手柄预设基于“长按十字键左打开轮盘”：左侧十字键、肩键、A/Cross 留给游戏使用，操作集中在右侧：
 
@@ -120,9 +120,9 @@
 | 下一个 / 上一个来源 | 长按 Menu / View（4 秒） | 长按 Options / Create（4 秒） | `.` / `,` |
 | 音量升 / 降 | Y / B | 三角 / 圆圈 | `0` / `9` |
 | 快进 / 快退 | RT / LT | R2 / L2 | O / U（长按） |
-| 播放 / 暂停 | 长按 RS（2 秒） | 长按 R3（2 秒） | P |
+| 切换随机播放 | 长按 RS（2 秒） | 长按 R3（2 秒） | P |
 | 重复歌曲 | 长按 X（2 秒） | 长按 方块（2 秒） | `[` |
-| Custom 开关、随机播放 | 自定义 | 自定义 | 自定义 |
+| Custom 开关、额外随机播放键 | 自定义 | 自定义 | 自定义 |
 
 长按和轻按共用一个按键时，松开才切歌，因此长按不会同时触发切歌。长按时长在 **Controls → Controller - Radio wheel** 修改（`source_hold_seconds`、`pause_hold_seconds`、`repeat_hold_seconds`，0-10 秒，0 表示按下立即生效）；控件提示会显示例如“下一个来源（长按 4 秒）”。
 
@@ -134,24 +134,24 @@
 | --- | --- | --- | --- |
 | `controls_preset` | Settings | `custom` | 使用 `auto`、`xbox`、`dualsense` 或 `keyboard` 预设；`custom` 使用下面的单独绑定。修改后重启。 |
 | `key_toggle` | Settings | 未分配 | 轮盘模式可选。LarpCity 用 F8 做车辆镜头自动回正，注意避开。 |
-| `key_pause` | Settings | `PAUSE` | 暂停或继续当前 Custom 来源。 |
+| `key_pause` | Settings | `PAUSE` | 切换随机播放开 / 关并保存到 `radio.ini`（原暂停键）。仅在 Custom 被选中时生效。 |
 | `key_next_track` | Settings | `END` | 跳到当前来源下一首。 |
 | `key_prev_track` | Settings | `HOME` | 回到当前来源上一首。 |
 | `key_vol_up` | Settings | `=` | 不打开轮盘，把 Custom 音量提高 5 点。 |
 | `key_vol_down` | Settings | `-` | 不打开轮盘，把 Custom 音量降低 5 点。 |
 | `pad_toggle` | Advanced | 未分配 | 在车内打开或关闭 Custom。 |
-| `pad_pause` | Advanced | 未分配 | 暂停或继续当前 Custom 来源。 |
+| `pad_pause` | Advanced | 未分配 | 切换随机播放开 / 关并保存到 `radio.ini`（原暂停键）。 |
 | `pad_next_track` | Advanced | 未分配 | 跳到当前来源下一首。 |
 | `pad_prev_track` | Advanced | 未分配 | 回到当前来源上一首。 |
 | `pad_vol_up` | Advanced | 未分配 | 不打开轮盘，提高 Custom 音量 5 点。 |
 | `pad_vol_down` | Advanced | 未分配 | 不打开轮盘，降低 Custom 音量 5 点。 |
-| `pad_shuffle` | Advanced | 未分配 | 临时切换随机播放。 |
+| `pad_shuffle` | Advanced | 未分配 | 额外随机播放切换键，随时可用，同样保存到 `radio.ini`。 |
 | `pad_repeat` | Advanced | 未分配 | 随时重复当前歌曲或停止重复，例如 `LB+DOWN`。仅 `controls_preset=custom` 时生效。 |
-| `pad_wheel_hold_repeat` | Settings | `RS`（R3） | 在打开的轮盘上长按（`repeat_hold_seconds`）重复当前歌曲，再次长按停止。与播放/暂停同键时，短于长按时长的按压为播放/暂停。 |
+| `pad_wheel_hold_repeat` | Settings | `X` | 在打开的轮盘上长按（`repeat_hold_seconds`）重复当前歌曲，再次长按停止（Xbox 为 X，PlayStation 为方块）。与 `pad_wheel_pause` 同键时以其他长按动作为准，请勿把两个长按绑到同一键。 |
 | `scrub_step_seconds` | Controls → Radio wheel | `5` | 在轮盘/扬声器界面，完全按下 R2/RT 或 L2/LT 每次快进/快退的秒数（1-20；轻按始终 1 秒；长按连续）。 |
 | `key_scrub_fwd` | Settings | `O` | 在轮盘/扬声器界面打开时长按，每次快进 1 秒。 |
 | `key_scrub_back` | Settings | `U` | 在轮盘/扬声器界面打开时长按，每次后退 1 秒。 |
-| `key_shuffle` | Settings | 未分配 | 临时切换随机播放。 |
+| `key_shuffle` | Settings | 未分配 | 额外随机播放切换键，随时可用，同样保存到 `radio.ini`（`key_pause` 是原来的暂停键）。 |
 | `key_repeat` | Advanced | 未分配 | 重复当前歌曲或停止重复；键盘/自动预设设为 `[`，Xbox/PS 预设不分配。 |
 | `wheel_volume` | Settings | `1` | 允许在轮盘或支持的扬声器界面用音量键。Custom 与内置电台音量分别保存。 |
 | `button_names` | Settings | `auto` | 设置页、轮盘和扬声器界面的按键名称；`auto` 跟随最后使用的设备，强制样式不改变绑定。 |
@@ -160,10 +160,10 @@
 | `volume_step` | Settings | `5` | 每次轮盘音量按键调整的百分点（1-10）；其他音量快捷键固定为 5 点。 |
 | `pad_wheel_next_track` | Settings | `UP` | 在轮盘/扬声器界面下一首。 |
 | `pad_wheel_prev_track` | Settings | `DOWN` | 在轮盘/扬声器界面上一首。 |
-| `pad_wheel_pause` | Settings | 未分配 | 在轮盘/扬声器界面长按暂停或继续 Custom。 |
+| `pad_wheel_pause` | Settings | `RS`（R3） | 在轮盘/扬声器界面长按切换随机播放（原暂停键）；PS / Xbox 预设分别为 R3 / RS。 |
 | `pad_wheel_hold_next_source` | Settings | 未分配 | 在轮盘/扬声器界面长按切到下一个来源；可与下一首共键，轻按松开切歌。 |
 | `pad_wheel_hold_prev_source` | Settings | 未分配 | 在轮盘/扬声器界面长按切到上一个来源；可与上一首共键。 |
-| `pause_hold_seconds` | Settings | `2` | `pad_wheel_pause` 长按时长（0-10 秒，0 = 按下立即生效）。 |
+| `pause_hold_seconds` | Settings | `2` | `pad_wheel_pause`（长按切换随机播放）的秒数（0-10 秒，0 = 按下立即生效）。 |
 | `repeat_hold_seconds` | Settings | `2` | `pad_wheel_hold_repeat` 长按时长（0-10 秒，0 = 按下立即生效）。 |
 | `source_hold_seconds` | Settings | `4` | 来源切换长按时长（0-10 秒，0 = 按下立即生效，此时同键轻按切歌不会触发）。 |
 | `pad_wheel_source` | Settings | `X` | 在轮盘/扬声器界面切换 Custom 来源。 |

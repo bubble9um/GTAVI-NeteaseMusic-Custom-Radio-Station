@@ -9,7 +9,6 @@ static int check_spotify_live(const fs::path &root) {
     g_has_local = false;
     g_spotify_station = 0;
     g_apple_station = -1;
-    g_user_paused = true;
     put(root/L"radio.ini", "spotify=1\r\nspotify_player=app\r\nspotify_launch=0\r\nforeign=keep\r\n");
     g_cfg = load_config((root/L"radio.ini").wstring());
     auto save = [](const char *key, const char *old, const char *next) {
@@ -18,7 +17,7 @@ static int check_spotify_live(const fs::path &root) {
     REQUIRE(save("spotify","1","0").empty());
     REQUIRE(!g_cfg.spotify && g_engine.visible_count()==1 && g_engine.station_off(0));
     REQUIRE(g_has_local && g_engine.station_count()==2 && g_engine.station_index()==1);
-    REQUIRE(g_engine.station_name(1)==L"Local Music" && g_saved_source=="Local Music" && g_user_paused);
+    REQUIRE(g_engine.station_name(1)==L"Local Music" && g_saved_source=="Local Music");
     fm::set_app_installed_probe(apps_missing);
     REQUIRE(save("spotify","0","1")=="Spotify is not installed, so its source stays hidden." && !g_cfg.spotify);
     fm::set_app_installed_probe(apps_installed);

@@ -295,7 +295,8 @@ int wmain(int argc, wchar_t **argv) {
                 parse_config("controls_preset=custom\nkey_repeat=R\n").key_repeat=='R');
         REQUIRE(timed.pause_hold_seconds==1.5f && timed.source_hold_seconds==10.0f &&
                 timed.pad_wheel_pause==XINPUT_GAMEPAD_RIGHT_THUMB && timed.pad_wheel_hold_repeat==XINPUT_GAMEPAD_X);
-        REQUIRE(!Config{}.pad_wheel_pause && !Config{}.pad_wheel_hold_next_source && !Config{}.pad_wheel_hold_prev_source);
+        REQUIRE(Config{}.pad_wheel_pause==XINPUT_GAMEPAD_RIGHT_THUMB && Config{}.pad_wheel_hold_repeat==XINPUT_GAMEPAD_X &&
+                !Config{}.pad_wheel_hold_next_source && !Config{}.pad_wheel_hold_prev_source);
         REQUIRE(!xbox.key_pause && !xbox.pad_pause && !xbox.key_vol_up && !xbox.key_next && !xbox.key_scrub_fwd);
         // The preset wins wherever its line is, and the last controls_preset line wins.
         const auto late=parse_config(lines+"controls_preset=custom\nControls_Preset = DualSense ; pad\n");
@@ -383,7 +384,6 @@ int wmain(int argc, wchar_t **argv) {
             g_engine.visible_count() == 3 && g_engine.station_off(3));
 
     // Remove the selected source: retain slot indices, keep non-YouTube sources and media.
-    g_user_paused = true;
     (void)g_menu.act.remove(a);
     REQUIRE(get(root / L"youtube.txt") == "# keep\r\n");
     check_youtube_txt();
@@ -391,8 +391,6 @@ int wmain(int argc, wchar_t **argv) {
     REQUIRE(g_engine.station_off(2) && !g_engine.station_off(1) && g_engine.station_name(1) == L"Plex Library");
     REQUIRE(get(root / L"music" / L"untouched.mp3") == "sentinel");
     REQUIRE(g_saved_station == 0 && g_saved_source == "Local Music");
-    REQUIRE(g_user_paused); // automatic fallback does not resume playback
-    g_user_paused = false;
 
     // Reject lookalikes without touching the playlist. Save a valid clipboard URL without starting the
     // fetcher here; the watcher will reactivate the previously seeded slot, just like an external edit.
@@ -716,6 +714,26 @@ int wmain(int argc, wchar_t **argv) {
     REQUIRE(fm::logo_off_file((root / L"art.v2.jpg").wstring()) == (root / L"art.v2-off.png").wstring());
     fs::remove(root / L"logo-off.png");
     fs::remove(root / L"art.v2-off.png");
+    {
+        // The old pause keys and the wheel hold toggle shuffle and save it (on -> off -> on).
+        const std::wstring saved_dir = g_dir;
+        const bool saved_shuffle = g_cfg.shuffle;
+        const auto shuffle_dir = root / L"shuffle-case";
+        fs::create_directories(shuffle_dir);
+        put(shuffle_dir / L"radio.ini", "shuffle=0\r\n");
+        g_dir = shuffle_dir.wstring();
+        g_cfg = load_config((shuffle_dir / L"radio.ini").wstring());
+        REQUIRE(!g_cfg.shuffle);
+        toggle_shuffle("test");
+        REQUIRE(g_cfg.shuffle && fm::menu::values(get(shuffle_dir / L"radio.ini")).at("shuffle") == "1");
+        REQUIRE(load_config((shuffle_dir / L"radio.ini").wstring()).shuffle);
+        toggle_shuffle("test");
+        REQUIRE(!g_cfg.shuffle && fm::menu::values(get(shuffle_dir / L"radio.ini")).at("shuffle") == "0");
+        REQUIRE(!load_config((shuffle_dir / L"radio.ini").wstring()).shuffle);
+        g_cfg.shuffle = saved_shuffle;
+        g_engine.set_shuffle(saved_shuffle);
+        g_dir = saved_dir;
+    }
     std::cout << "PASS: menu navigation, cancel, v1.6.1 settings migration, Now Playing, stable sources, "
                  "clipboard/file YouTube edits, stale completions, empty library, no network.\n";
     return 0;

@@ -147,6 +147,8 @@ struct Config {
     bool song_lines = true;              // the wheel's own song title / artist lines for Custom
     std::string wheel_text = "{station}";   // Custom's wheel label while a song plays
     int  song_max_chars = 40;            // longest title / artist / song text on the wheel (0 = no limit)
+    // key_pause / pad_pause / pad_wheel_pause used to pause playback; they now toggle shuffle and
+    // save the new shuffle flag to radio.ini. The field names stay for existing radio.ini files.
     int  key_toggle = 0, key_pause = VK_PAUSE, key_next = VK_NEXT, key_prev = VK_PRIOR;
     int  key_next_track = VK_END, key_prev_track = VK_HOME;
     int  key_vol_up = VK_OEM_PLUS, key_vol_down = VK_OEM_MINUS;
@@ -185,10 +187,10 @@ struct Config {
     WORD pad_wheel_source = XINPUT_GAMEPAD_X;          // next music source while the wheel is open
     WORD pad_wheel_next_track = XINPUT_GAMEPAD_DPAD_UP;
     WORD pad_wheel_prev_track = XINPUT_GAMEPAD_DPAD_DOWN;
-    // Held on the open wheel: play / pause, next / previous source. A hold button may also be a
+    // Held on the open wheel: toggle shuffle, next / previous source. A hold button may also be a
     // wheel song button; its tap then skips the song on release (wheel_hold.hpp).
-    WORD pad_wheel_pause = 0, pad_wheel_hold_next_source = 0, pad_wheel_hold_prev_source = 0;
-    WORD pad_wheel_hold_repeat = XINPUT_GAMEPAD_RIGHT_THUMB;   // hold R3 on the open wheel: repeat the song playing
+    WORD pad_wheel_pause = XINPUT_GAMEPAD_RIGHT_THUMB, pad_wheel_hold_next_source = 0, pad_wheel_hold_prev_source = 0;
+    WORD pad_wheel_hold_repeat = XINPUT_GAMEPAD_X;   // hold X on the open wheel: repeat the song playing
     float pause_hold_seconds = 2.0f, repeat_hold_seconds = 2.0f, source_hold_seconds = 4.0f;   // 0 = on press
     // controls_preset, for the controls box: 0 custom (keys and buttons), 1 keyboard (keys only),
     // 2 xbox / dualsense (buttons only), 3 auto (whichever was used last).
@@ -247,16 +249,17 @@ const char kDefaultIni[] =
     ";              buttons); the controls box shows the device you used last, switching live\n"
     ";   xbox       Xbox controller wheel controls only, for the hold D-pad Left radio wheel:\n"
     ";              tap Menu / View = next / previous song, hold them = next / previous source,\n"
-    ";              hold RS (R3) = play / pause, hold X = repeat song, Y / B volume, RT / LT seek.\n"
+    ";              hold RS (R3) = toggle shuffle, hold X = repeat song, Y / B volume, RT / LT seek.\n"
     ";              Right thumb only: no D-pad, bumpers (stations) or A (radio on / off)\n"
     ";   dualsense  the same buttons on a DualSense / DualShock: Options / Create songs (tap) and\n"
-    ";              sources (hold), hold R3 play / pause, hold Square repeat, Triangle / Circle\n"
+    ";              sources (hold), hold R3 toggle shuffle, hold Square repeat, Triangle / Circle\n"
     ";              volume, R2 / L2 seek\n"
     ";   keyboard   keyboard shortcuts only, for any keyboard (60% too): = / - songs, . / , source,\n"
-    ";              P play / pause, [ repeat, 0 / 9 volume, O / U seek on the wheel; controller\n"
+    ";              P toggle shuffle, [ repeat, 0 / 9 volume, O / U seek on the wheel; controller\n"
     ";              shortcuts unassigned\n"
-    ";   Hold times: pause_hold_seconds (2), repeat_hold_seconds (2) and source_hold_seconds (4),\n"
-    ";   further down.\n"
+    ";   Hold times: pause_hold_seconds (2, hold to toggle shuffle), repeat_hold_seconds (2) and\n"
+    ";   source_hold_seconds (4), further down. The old pause action was removed: key_pause,\n"
+    ";   pad_pause and pad_wheel_pause below now toggle shuffle.\n"
     "; With a preset, the key_ / pad_ lines are ignored and the menu can't rebind them,\n"
     "; except shuffle and Custom on/off (key_ / pad_shuffle, key_ / pad_toggle): always your own.\n"
     "; pad_repeat and key_repeat are only used with controls_preset=custom.\n"
@@ -334,6 +337,7 @@ const char kDefaultIni[] =
     "; silence the car's own radio while Custom is on\n"
     "mute_game_radio=1\n"
     "shuffle=0\n"
+    "; Shuffle is saved when toggled in game: the old pause keys and the wheel shuffle hold write 1/0 here.\n"
     "; 1 = after a restart, Custom carries on with the song you were on, where you left it (music folder,\n"
     "; YouTube / SoundCloud links, Plex and Subsonic; Spotify, Apple Music and TIDAL remember on their own)\n"
     "remember_position=0\n"
@@ -360,6 +364,7 @@ const char kDefaultIni[] =
     "song_max_chars=40\n"
     ";\n"
     "; Keyboard: F1-F12, PGUP, PGDN, HOME, END, INSERT, DELETE, PAUSE, NUMPLUS, NUMMINUS,\n"
+    "; key_pause is the toggle shuffle key (it used to pause playback).\n"
     "; a letter/digit, [ ] - = , or a hex virtual-key code. Leave empty to disable.\n"
     "key_toggle=\n"
     "key_pause=PAUSE\n"
@@ -371,6 +376,7 @@ const char kDefaultIni[] =
     "; Controller (XInput): RB LB A B X Y UP DOWN LEFT RIGHT BACK START LS RS joined with +\n"
 "; (toggle is only needed in hotkey mode, e.g. pad_toggle=LB+B)\n"
     "pad_toggle=\n"
+    "; pad_pause toggles shuffle at any time (it used to pause playback).\n"
     "pad_pause=\n"
     "pad_next_track=\n"
     "pad_prev_track=\n"
@@ -499,17 +505,16 @@ const char kDefaultIni[] =
     "; switch music source on Custom: use the source button shown in the controls box,\n"
     "; or these buttons / keys at any time\n"
     "pad_wheel_source=X\n"
-    "; Hold on the open wheel or speaker screen (empty = not bound): play / pause, next / previous\n"
+    "; Hold on the open wheel or speaker screen (empty = not bound): toggle shuffle, next / previous\n"
     "; source. A hold button can also be a wheel song button: a tap then skips the song when you let\n"
     "; go, and holding switches the source instead (e.g. pad_wheel_hold_next_source=START with\n"
     "; pad_wheel_next_track=START). Hold times in seconds, 0-10 (0 = on press).\n"
-    "pad_wheel_pause=\n"
+    "pad_wheel_pause=RS\n"
     "pad_wheel_hold_next_source=\n"
     "pad_wheel_hold_prev_source=\n"
     "; hold on the open wheel to repeat the song playing (hold again to stop) for repeat_hold_seconds.\n"
-    "; On pad_wheel_pause's button, a press shorter than repeat_hold_seconds plays / pauses and the\n"
-    "; full hold repeats; pause_hold_seconds is for a play / pause button of its own.\n"
-    "pad_wheel_hold_repeat=RS\n"
+    "; pad_wheel_pause holds for pause_hold_seconds to toggle shuffle (its old play / pause role is gone).\n"
+    "pad_wheel_hold_repeat=X\n"
     "pause_hold_seconds=2\n"
     "repeat_hold_seconds=2\n"
     "source_hold_seconds=4\n"
@@ -1618,22 +1623,6 @@ struct WheelSession {
     }
 };
 
-// Play / pause and repeat on one button (the controller presets put play / pause on R3, repeat's
-// default): a tap plays / pauses and a hold repeats.
-static bool pause_shares_repeat() {
-    return g_cfg.pad_wheel_pause && g_cfg.pad_wheel_pause==g_cfg.pad_wheel_hold_repeat;
-}
-// The anytime play / pause button (pad_pause). On the hold-to-repeat button it plays / pauses on a
-// tap, when you let go, so a hold for repeat doesn't pause. It also does the wheel's play / pause
-// when both are the same button: one press, one change (two made it pause and play again at once).
-static bool pad_pause_pressed(uint64_t now) {
-    const WORD c=g_cfg.pad_pause;
-    if(!c)return false;
-    if(c!=g_cfg.pad_wheel_hold_repeat)return pad_combo(c);
-    static fm::WheelHold tap;
-    const uint64_t ms=uint64_t(std::lround(std::clamp(g_cfg.repeat_hold_seconds,0.f,10.f)*1000));
-    return tap.poll(c,true,true,ms,true,g_pad_now,now)==fm::WheelHold::tap;
-}
 // A wheel song button that is also a hold button skips on release instead (WheelHolds).
 static bool hold_shared(WORD chord) {
     return chord && (chord==g_cfg.pad_wheel_pause || chord==g_cfg.pad_wheel_hold_next_source ||
@@ -1653,14 +1642,14 @@ static int track_step(bool next,bool previous,bool custom_wheel,uint64_t seen,ui
 }
 // Hold actions on the open wheel, and the song taps that share their buttons.
 struct WheelHolds {
-    fm::WheelHold next_song,prev_song,next_source,prev_source,pause,repeat;
-    struct Fired {bool next_song=false,prev_song=false,next_source=false,prev_source=false,pause=false,repeat=false;};
+    fm::WheelHold next_song,prev_song,next_source,prev_source,shuffle,repeat;
+    struct Fired {bool next_song=false,prev_song=false,next_source=false,prev_source=false,shuffle=false,repeat=false;};
     Fired poll(bool open,WORD pad,uint64_t now) {
         auto ms=[](float s){return uint64_t(std::lround(std::clamp(s,0.f,10.f)*1000));};
-        const uint64_t source_ms=ms(g_cfg.source_hold_seconds),pause_ms=ms(g_cfg.pause_hold_seconds),
+        const uint64_t source_ms=ms(g_cfg.source_hold_seconds),shuffle_ms=ms(g_cfg.pause_hold_seconds),
                        repeat_ms=ms(g_cfg.repeat_hold_seconds);
         auto partner_ms=[&](WORD c){
-            return c==g_cfg.pad_wheel_hold_repeat?repeat_ms:c==g_cfg.pad_wheel_pause?pause_ms:source_ms;
+            return c==g_cfg.pad_wheel_hold_repeat?repeat_ms:c==g_cfg.pad_wheel_pause?shuffle_ms:source_ms;
         };
         using G=fm::WheelHold;
         auto tap=[&](G& s,WORD c){
@@ -1672,15 +1661,15 @@ struct WheelHolds {
         f.prev_song=tap(prev_song,g_cfg.pad_wheel_prev_track);
         f.next_source=held(next_source,g_cfg.pad_wheel_hold_next_source,source_ms);
         f.prev_source=held(prev_source,g_cfg.pad_wheel_hold_prev_source,source_ms);
-        if(pause_shares_repeat()) {
-            // One button: a press shorter than the repeat hold plays / pauses, the hold repeats.
-            const auto g=repeat.poll(g_cfg.pad_wheel_hold_repeat,true,true,repeat_ms,open,pad,now);
-            f.pause=g==G::tap && g_cfg.pad_pause!=g_cfg.pad_wheel_pause;   // else pad_pause does it
-            f.repeat=g==G::hold;
-        } else {
-            f.pause=held(pause,g_cfg.pad_wheel_pause,pause_ms) && g_cfg.pad_pause!=g_cfg.pad_wheel_pause;
-            f.repeat=held(repeat,g_cfg.pad_wheel_hold_repeat,repeat_ms);
-        }
+        // The old play / pause hold now toggles shuffle. If the same button is also bound to
+        // another hold (repeat / source), that other action keeps it so one press can't do both.
+        const bool shuffle_taken=g_cfg.pad_wheel_pause &&
+            (g_cfg.pad_wheel_pause==g_cfg.pad_wheel_hold_repeat ||
+             g_cfg.pad_wheel_pause==g_cfg.pad_wheel_hold_next_source ||
+             g_cfg.pad_wheel_pause==g_cfg.pad_wheel_hold_prev_source);
+        f.shuffle=!shuffle_taken && held(shuffle,g_cfg.pad_wheel_pause,shuffle_ms) &&
+                  g_cfg.pad_pause!=g_cfg.pad_wheel_pause;
+        f.repeat=held(repeat,g_cfg.pad_wheel_hold_repeat,repeat_ms);
         return f;
     }
 };
@@ -1918,10 +1907,11 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
         return names;
     };
     if(custom){
-        bind("Play / pause",g_cfg.key_pause,pad_name(g_cfg.pad_pause));
+        const int shuffle_key=g_cfg.key_pause?g_cfg.key_pause:g_cfg.key_shuffle;
+        const WORD shuffle_pad=g_cfg.pad_pause?g_cfg.pad_pause:g_cfg.pad_shuffle;
+        bind("Toggle shuffle",shuffle_key,pad_name(shuffle_pad));
         if(g_cfg.pad_wheel_pause && g_cfg.pad_wheel_pause!=g_cfg.pad_pause)
-            bind(pause_shares_repeat()?std::string("Play / pause"):fm::hold_label("Play / pause",g_cfg.pause_hold_seconds),
-                 0,pad_name(g_cfg.pad_wheel_pause));
+            bind(fm::hold_label("Toggle shuffle",g_cfg.pause_hold_seconds),0,pad_name(g_cfg.pad_wheel_pause));
         if(g_cfg.pad_wheel_hold_repeat)
             bind(fm::hold_label("Repeat song",g_cfg.repeat_hold_seconds),0,pad_name(g_cfg.pad_wheel_hold_repeat));
         bind("Next song",g_cfg.key_next_track,either(g_cfg.pad_wheel_next_track,g_cfg.pad_next_track));
@@ -1940,7 +1930,6 @@ std::vector<fm::ControlHint> controls_list(bool in_car_custom, bool speaker = fa
         if(g_cfg.pad_wheel_hold_prev_source)
             bind(fm::hold_label("Previous source",g_cfg.source_hold_seconds),0,pad_name(g_cfg.pad_wheel_hold_prev_source));
     }
-    if(custom)bind("Toggle shuffle",g_cfg.key_shuffle,pad_name(g_cfg.pad_shuffle));
     if(custom && (g_cfg.key_repeat || g_cfg.pad_repeat))bind("Repeat song",g_cfg.key_repeat,pad_name(g_cfg.pad_repeat));
     if(!g_cfg.radio_off_mode)bind("Toggle Custom Radio",g_cfg.key_toggle,pad_name(g_cfg.pad_toggle));
     return c;
@@ -1951,16 +1940,6 @@ bool g_tick_registered = false;
 EdgeKeys g_keys;
 
 bool g_custom_on = false;              // hotkey mode toggle
-bool g_user_paused = false;            // pause/play button
-
-// Your pause holds until you press play, switch the music source or turn the radio back on:
-// those mean you want to hear Custom again (it stayed silent before).
-void resume_after_pause(const char* why)
-{
-    if (!g_user_paused) return;
-    g_user_paused = false;
-    logf("custom-radio: playing (%s)", why);
-}
 bool g_game_paused = false;            // pause menu (game timer stopped)
 int32_t g_last_game_timer = 0;
 double g_timer_still = 0.0;            // real seconds the game timer has not moved
@@ -2302,7 +2281,7 @@ static bool reload_link_txt(LinkModule& m)
     if (g_engine.station_index() != previously_playing) {
         remember_source();
         g_source_ms = GetTickCount64();
-        if (g_cfg.now_playing && !g_user_paused) {
+        if (g_cfg.now_playing) {
             g_np_src_ms = g_source_ms;
             g_np_src_seq = g_engine.now_playing_seq();
         }
@@ -2411,6 +2390,20 @@ int g_game_w = 0, g_game_h = 0;   // the game's output size (0 = unknown)
 #include "menu_spotify_live.inc"
 #include "soloist_native.inc"
 #include "menu_integration.inc"
+
+// Toggle shuffle (on -> off -> on) and save the new value to radio.ini's shuffle= line.
+void toggle_shuffle(const char* how)
+{
+    const bool before = g_cfg.shuffle;
+    g_cfg.shuffle = !before;
+    g_engine.set_shuffle(g_cfg.shuffle);
+    logf("custom-radio: shuffle %s (%s)", g_cfg.shuffle ? "on" : "off", how);
+    note(g_cfg.shuffle ? "Shuffle on" : "Shuffle off");
+    if (const fm::menu::Field* f = fm::menu::field("shuffle")) {
+        const std::string err = save_option(*f, before ? "1" : "0", g_cfg.shuffle ? "1" : "0");
+        if (!err.empty()) logf("custom-radio: shuffle not saved: %s", err.c_str());
+    }
+}
 
 // The Custom Radio Settings page is served on the script tick. VISE 0.6 runs script ticks only while the
 // game's gameplay scripts run, so none come while the pause menu is open: changes queued up unseen and
@@ -2602,7 +2595,7 @@ void VISE_CALL on_tick(void*, double dt)
     const bool k_toggle = (g_keys.pressed(g_cfg.key_toggle, focused) || pad_combo(g_cfg.pad_toggle)) && input;
     const bool k_next = (g_keys.pressed(g_cfg.key_next, focused) || pad_combo(g_cfg.pad_next)) && input;
     const bool k_prev = (g_keys.pressed(g_cfg.key_prev, focused) || pad_combo(g_cfg.pad_prev)) && input;
-    const bool k_pause = (g_keys.pressed(g_cfg.key_pause, focused) || pad_pause_pressed(GetTickCount64())) && input;
+    const bool k_pause = (g_keys.pressed(g_cfg.key_pause, focused) || pad_combo(g_cfg.pad_pause)) && input;
     const bool k_ntrack = (g_keys.pressed(g_cfg.key_next_track, focused) || pad_combo(g_cfg.pad_next_track)) && input;
     const bool k_ptrack = (g_keys.pressed(g_cfg.key_prev_track, focused) || pad_combo(g_cfg.pad_prev_track)) && input;
     const bool k_up = (g_keys.pressed(g_cfg.key_vol_up, focused) || pad_combo(g_cfg.pad_vol_up)) && input;
@@ -2637,12 +2630,6 @@ void VISE_CALL on_tick(void*, double dt)
             logf("custom-radio: the music folder got songs: Local Music added as a source");
         }
     }
-    if (k_shuffle) {
-        g_cfg.shuffle = !g_cfg.shuffle;
-        g_engine.set_shuffle(g_cfg.shuffle);
-        logf("custom-radio: shuffle %s", g_cfg.shuffle ? "on" : "off");
-        note(g_cfg.shuffle ? "Shuffle on" : "Shuffle off");
-    }
     if (k_repeat) toggle_repeat("shortcut");
 
     if (k_toggle && !g_cfg.radio_off_mode) {
@@ -2661,7 +2648,6 @@ void VISE_CALL on_tick(void*, double dt)
         (g_game_sound && !in_vehicle && fm::game_audio_custom_heard(10000));
     if ((k_next || k_prev) && custom_selected_prev && g_engine.visible_count() > 1) {
         if (k_next) g_engine.next_station(); else g_engine.prev_station();
-        resume_after_pause("switched source");
         announce();
         remember_source();
         g_engine.request_media();
@@ -2669,7 +2655,10 @@ void VISE_CALL on_tick(void*, double dt)
         if (g_cfg.now_playing) { g_np_src_ms = g_source_ms; g_np_src_seq = g_engine.now_playing_seq(); }
     }
 
-    if (k_pause && custom_selected_prev) { g_user_paused = !g_user_paused; logf("custom-radio: %s", g_user_paused ? "paused" : "playing"); }
+    // The old wheel pause key now toggles shuffle. key_shuffle / pad_shuffle still work at any time;
+    // key_pause / pad_pause keep the old pause key's rule: only while Custom is the selected station.
+    if (k_shuffle || (k_pause && custom_selected_prev))
+        toggle_shuffle(k_shuffle ? "shortcut" : "shuffle key");
 
     // Observe the game's wheel and speaker queries even if text replacement
     // is off. The observer returns the original labels in compatibility mode.
@@ -2769,7 +2758,6 @@ void VISE_CALL on_tick(void*, double dt)
     if (!same_car) {
         music.enter(car_music && g_cfg.spotify_auto_car && in_vehicle && g_engine.select_station(g_spotify_station));
         if (music.active) {
-            if (!g_cfg.spotify_keep_pause) g_user_paused = false;
             g_restore_pending = false;
             g_np_radio_ms = 0;
             logf("auto-radio: Spotify selected on vehicle entry");
@@ -2793,8 +2781,6 @@ void VISE_CALL on_tick(void*, double dt)
             const bool on = inv.call<bool>(N::AUDIO::_GET_ENTITY_RADIO_IS_ON, veh);
             if ((int)on != g_radio_on_last) {
                 logf("custom-radio: car radio %s", on ? "on" : "off");
-                if (on && g_radio_on_last == 0 && !(car_music && g_cfg.spotify_keep_pause &&
-                    g_engine.station_index() == g_spotify_station)) resume_after_pause("car radio on");
                 if (on && g_radio_on_last == 0 && g_cfg.now_playing) g_np_radio_ms = GetTickCount64();
                 if (!on) g_np_radio_ms = 0;
                 g_radio_on_last = on;
@@ -2936,16 +2922,13 @@ void VISE_CALL on_tick(void*, double dt)
         const int step=track_step((k_ntrack && selected_for_skip) || held_on_wheel.next_song,
                                   (k_ptrack && selected_for_skip) || held_on_wheel.prev_song,
                                   wheel_buttons,now,now);
-        if(held_on_wheel.pause) {
-            g_user_paused=!g_user_paused;
-            logf("custom-radio: %s (held on the wheel)",g_user_paused?"paused":"playing");
-        }
+        if(held_on_wheel.shuffle)toggle_shuffle("held on the wheel");
         if(held_on_wheel.repeat)toggle_repeat("held on the wheel");
         // Shared with the wheel's hold-to-repeat button: a press repeats only with the wheel
         // closed; on the open wheel the hold does it, once.
         else if(pad_repeat_on_hold && input && !wheel_buttons && pad_combo(g_cfg.pad_repeat))toggle_repeat("shortcut");
         const auto held_key=[&](int key){return focused && key && (GetAsyncKeyState(key)&0x8000);};
-        const int seek=wheel_seek.poll(allowed && sample && g_active && !g_user_paused && !step,sample,now,g_lt,g_rt,
+        const int seek=wheel_seek.poll(allowed && sample && g_active && !step,sample,now,g_lt,g_rt,
                                        held_key(g_cfg.key_scrub_fwd),held_key(g_cfg.key_scrub_back),g_cfg.scrub_step);
         if(step) {
             if(step>0)g_engine.next_track(); else g_engine.prev_track();
@@ -3156,7 +3139,6 @@ void VISE_CALL on_tick(void*, double dt)
         if (g_engine.visible_count() > 1 && any_source) {
             if (held_on_wheel.prev_source && !held_on_wheel.next_source && !wheel_next_source) g_engine.prev_station();
             else g_engine.next_station();
-            resume_after_pause("switched source");
             announce();
             remember_source();
             g_engine.request_media();
@@ -3410,9 +3392,9 @@ void VISE_CALL on_tick(void*, double dt)
         if (call != s_call) logf("custom-radio: phone call %s", call ? "connected: Custom pauses" : "over: Custom carries on");
         s_call = call;
     }
-    const bool active = ((selected && in_vehicle) || outside || heard) && !g_user_paused && !g_game_paused && !s_call &&
+    const bool active = ((selected && in_vehicle) || outside || heard) && !g_game_paused && !s_call &&
                         (focused || !g_cfg.pause_unfocused);
-    g_engine.set_clock_running(!g_user_paused && !g_game_paused && !s_call && (focused || !g_cfg.pause_unfocused));
+    g_engine.set_clock_running(!g_game_paused && !s_call && (focused || !g_cfg.pause_unfocused));
     // Custom tuned near you (your car, or a speaker), whether playing or paused.
     // (A speaker or car radio on Custom within 40 m counts too, before its song is recognized.)
     g_custom_here = (selected && in_vehicle) || outside || left_car || heard || (g_game_sound && g_custom_speaker_near);
@@ -3431,13 +3413,12 @@ void VISE_CALL on_tick(void*, double dt)
     static bool s_tuned_request = false;
     if (!g_custom_live) s_tuned_request = false;
     if (tuned || (music.active && !same_car)) s_tuned_request = true;
-    if (s_tuned_request && !g_user_paused && request_selected_player(true)) s_tuned_request = false;
+    if (s_tuned_request && request_selected_player(true)) s_tuned_request = false;
     // Custom tuned here and not paused means the player is wanted, however it got
     // tuned. State, not an edge: a dropped key press or a late station change cannot lose it.
-    const bool wanted = g_custom_here && !g_user_paused && !restoring &&
+    const bool wanted = g_custom_here && !restoring &&
                         !g_engine.media_requested(g_engine.station_index());
-    request_selected_player(wanted || (input && ((k_toggle && g_custom_on) ||
-        (k_pause && custom_selected_prev && !g_user_paused))));
+    request_selected_player(wanted || (input && k_toggle && g_custom_on));
     if (active != g_active) {
         g_active = active;
         logf("custom-radio: music %s (car %d, left car %d, speaker %d, paused %d)", active ? "runs" : "stops",
@@ -3575,7 +3556,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (!host) return VISE_ERR_INVALID_ARG;
     if (host->abi_major != VISE_ABI_MAJOR || host->abi_minor < 1 || host->size < kAbi11TableSize)
         return VISE_ERR_ABI_MISMATCH;
-    if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.9.3", "based on GTA6-FM by mastersword64"); status != VISE_OK)
+    if (const auto status = vise::fill_info(info, "gta6-custom-radio", "1.9.2", "based on GTA6-FM by mastersword64"); status != VISE_OK)
         return status;
     if (info->abi_minor > host->abi_minor) info->abi_minor = host->abi_minor;
     const std::wstring mdir = module_dir();

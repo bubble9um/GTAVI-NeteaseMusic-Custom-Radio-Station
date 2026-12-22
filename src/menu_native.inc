@@ -34,8 +34,8 @@ constexpr Placement settings_order[]={
     {"pad_wheel_hold_next_source",controls_tab,wheel_section,"Next source (hold)"},
     {"pad_wheel_hold_prev_source",controls_tab,wheel_section,"Previous source (hold)"},
     {"source_hold_seconds",controls_tab,wheel_section,"Source hold (seconds)"},
-    {"pad_wheel_pause",controls_tab,wheel_section,"Play / pause (hold)"},
-    {"pause_hold_seconds",controls_tab,wheel_section,"Play / pause hold (seconds)"},
+    {"pad_wheel_pause",controls_tab,wheel_section,"Toggle shuffle (hold)"},
+    {"pause_hold_seconds",controls_tab,wheel_section,"Shuffle hold (seconds)"},
     {"pad_wheel_hold_repeat",controls_tab,wheel_section,"Repeat song (hold)"},
     {"repeat_hold_seconds",controls_tab,wheel_section,"Repeat hold (seconds)"},
     {"wheel_volume",controls_tab,wheel_section,"Wheel volume controls"},
@@ -43,7 +43,7 @@ constexpr Placement settings_order[]={
     {"pad_wheel_vol_down",controls_tab,wheel_section,"Volume down"},
     {"volume_step",controls_tab,wheel_section,"Volume step (%)"},
 
-    {"key_pause",controls_tab,keyboard_section,"Play / pause"},
+    {"key_pause",controls_tab,keyboard_section,"Toggle shuffle"},
     {"key_next_track",controls_tab,keyboard_section,"Next song"},
     {"key_prev_track",controls_tab,keyboard_section,"Previous song"},
     {"key_next_source",controls_tab,keyboard_section,"Next source"},
@@ -77,7 +77,7 @@ constexpr Placement settings_order[]={
     {"apple_music_boost",advanced_tab,"Apple Music","Apple Music boost"},
     {"tidal_launch",advanced_tab,"TIDAL","Open TIDAL if closed"},
 
-    {"pad_pause",advanced_tab,pad_section,"Play / pause"},
+    {"pad_pause",advanced_tab,pad_section,"Toggle shuffle"},
     {"pad_next_track",advanced_tab,pad_section,"Next song","pad_wheel_next_track"},
     {"pad_prev_track",advanced_tab,pad_section,"Previous song","pad_wheel_prev_track"},
     {"pad_next_source",advanced_tab,pad_section,"Next source","pad_wheel_source"},

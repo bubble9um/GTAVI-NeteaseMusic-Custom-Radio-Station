@@ -18,7 +18,7 @@ struct Binding {
     Tier tier;
 };
 static constexpr Binding bindings[] = {
-    {"Play / pause", "key_pause", "pad_pause", Tier::regular},
+    {"Toggle shuffle", "key_pause", "pad_pause", Tier::regular},
     {"Next track", "key_next_track", "pad_next_track", Tier::regular},
     {"Previous track", "key_prev_track", "pad_prev_track", Tier::regular},
     {"Volume up", "key_vol_up", "pad_vol_up", Tier::regular},

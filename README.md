@@ -16,7 +16,8 @@
 - **默认关闭随机播放**：歌曲按顺序播放，需要随机再手动打开。
 - **缓存分目录**：`cache\youtube-cache` 与 `cache\netease-cache` 分开存放，新增独立设置 `netease_cache_mb`，并自动迁移旧缓存文件。
 - **中文界面与模板**：游戏内电台按键提示汉化为中文（字体优先 HarmonyOS Sans SC，缺失时回退 Microsoft YaHei UI）；自动生成的 `youtube.txt`、`netease.txt`、`netease-cookies.txt`、`plex.txt` 模板均为中文。
-- **稳定性修复**：修复来电状态残留导致网易云卡死的问题；暂停时仍可切歌和切换来源。
+- **随机播放切换键**：移除了手动播放/暂停功能，原来的暂停键改为切换随机播放并立即写入 `radio.ini` 的 `shuffle=`：键盘 `key_pause`（默认 Pause / 预设 P）、手柄 `pad_pause`、轮盘长按 `pad_wheel_pause`（预设 RS / R3，默认 2 秒）。
+- **稳定性修复**：修复来电状态残留导致网易云卡死的问题。
 - **文档中文化**：README、安装包说明和 SETTINGS 设置参考均改为中文。
 
 完整历史与更新日志见 [.github/release_notes.md](.github/release_notes.md)，所有配置项见 [SETTINGS.md](SETTINGS.md)。
@@ -167,7 +168,7 @@ Custom 播放时会从服务器下载歌曲并预取下一首，缓存位于 `ca
 | 操作 | 键盘 | Xbox | PlayStation |
 | :--- | :--- | :--- | :--- |
 | 下一首 / 上一首 | End / Home | 十字键 ↑ / ↓ | 十字键 ↑ / ↓ |
-| 播放 / 暂停 | Pause | — | — |
+| 切换随机播放 | Pause | — | — |
 | 快退 / 快进 | U / O | LT / RT | L2 / R2 |
 | 音量降低 / 提高 | `-` / `=` | B / Y | 圆圈 / 三角 |
 | 下一个来源 | Page Down | X | 方块 |
@@ -190,7 +191,7 @@ Custom 播放时会从服务器下载歌曲并预取下一首，缓存位于 `ca
 | `xbox` / `dualsense` | 只用手柄按键，分别显示 Xbox / PlayStation 名称。 |
 | `keyboard` | 只用键盘，不显示手柄按键。 |
 
-手柄预设为游戏默认的“**长按十字键左**打开轮盘”设计，所有操作集中在右摇杆区域：轻按 Menu/View（Options/Create）切歌，长按 4 秒切来源，按住 RS/R3 2 秒暂停，按住 X/方块 2 秒重复当前歌曲，Y/B（三角/圆圈）调音量，RT/LT（R2/L2）快进快退。长按/轻按的时长可在 **Controls → Controller - Radio wheel** 调整；控件框会显示类似 **下一个来源（长按 4 秒）** 的提示。
+手柄预设为游戏默认的“**长按十字键左**打开轮盘”设计，所有操作集中在右摇杆区域：轻按 Menu/View（Options/Create）切歌，长按 4 秒切来源，按住 RS/R3 2 秒**切换随机播放**，按住 X/方块 2 秒重复当前歌曲，Y/B（三角/圆圈）调音量，RT/LT（R2/L2）快进快退。长按/轻按的时长可在 **Controls → Controller - Radio wheel** 调整；控件框会显示类似 **下一个来源（长按 4 秒）** 的提示。
 
 ## 游戏内设置
 
@@ -199,8 +200,8 @@ Custom 播放时会从服务器下载歌曲并预取下一首，缓存位于 `ca
 常见设置：
 
 - **音量匹配**：使用游戏音频时，Custom 约 90% 与内置电台 100% 大致相当；
-- **顺序播放**：`shuffle` 默认关闭，本地 / YouTube / Plex / Subsonic 按顺序播放；
-- **重复歌曲**：播放时在轮盘长按 R3（或预设中的 X / 方块 / `[`）2 秒重复，再长按停止；**Repeat times** 控制重复次数；
+- **随机 / 顺序播放**：`shuffle` 默认关闭（按顺序播放）。游戏内按原来的暂停键（键盘 Pause / P、轮盘长按 RS/R3，或 `pad_pause`）即可在随机与顺序之间来回切换，并立即保存到 `radio.ini`；切回顺序再切回随机也正常。
+- **重复歌曲**：播放时在轮盘长按 X / 方块（键盘 `[`；默认 custom 为 X）2 秒重复，再长按停止；**Repeat times** 控制重复次数；
 - **记住进度**：开启 **Sources → Remember song position**，重启后从上次歌曲位置继续；
 - **均衡响度**：**Playback → Even out song volume** 默认开启；
 - **世界电台**：**World → Genre filter** 设为 **Any taste** 后调整 **Custom Radio chance**，其他车辆/地点也可能播放 Custom；

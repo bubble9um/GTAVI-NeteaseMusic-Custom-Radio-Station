@@ -77,7 +77,7 @@ static void apply_spotify_option(const std::string &key) {
     if (old != g_engine.station_index()) {
         remember_source();
         g_source_ms = GetTickCount64();
-        if (g_cfg.now_playing && !g_user_paused) {
+        if (g_cfg.now_playing) {
             g_np_src_ms = g_source_ms;
             g_np_src_seq = g_engine.now_playing_seq();
         }

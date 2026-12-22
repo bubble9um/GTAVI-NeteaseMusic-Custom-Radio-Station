@@ -124,7 +124,7 @@ static int check_native_radio(){
     REQUIRE(expected==82 && hidden==34);
     REQUIRE(row("volume").label=="Custom Radio (%)" && row("game_radio_volume").label=="Built-in stations (%)");
     REQUIRE(row("volume").help.find("100%")!=std::string::npos);
-    REQUIRE(row("key_pause").label=="Play / pause: Pause");
+    REQUIRE(row("key_pause").label=="Toggle shuffle: Pause");
     REQUIRE(row("key_next_source").label=="Next source: Page Down");
     REQUIRE(row("key_prev_source").help.ends_with("Default: Page Up"));
     REQUIRE(row("now_playing").help.find("\nEvery song:")!=std::string::npos);
@@ -338,7 +338,7 @@ static int check_native_radio(){
     for(auto id:{"pad_wheel_hold_next_source","pad_wheel_hold_prev_source","pad_wheel_pause","pad_wheel_hold_repeat",
                  "source_hold_seconds","pause_hold_seconds","repeat_hold_seconds"})
         REQUIRE(row(id).section=="CONTROLLER - RADIO WHEEL" && row(id).tab=="CONTROLS");
-    REQUIRE(row("pad_wheel_pause").label=="Play / pause (hold): Unassigned");
+    REQUIRE(row("pad_wheel_pause").label=="Toggle shuffle (hold): R3");
     // Hold times move in half seconds on the slider; Select allows any tenth.
     REQUIRE(row("pause_hold_seconds").minimum==0 && row("pause_hold_seconds").maximum==100 &&
             row("pause_hold_seconds").step==5 && row("pause_hold_seconds").current==20);
@@ -517,7 +517,7 @@ static int check_native_radio(){
         REQUIRE(row("level_target").label=="Target loudness: -10 LUFS");
         REQUIRE(row("wheel_volume").help.find("Step: 10%")!=std::string::npos);
         REQUIRE(row("pad_wheel_source").label=="Next source: Square");
-        REQUIRE(row("pad_pause").label=="Play / pause: R1 + Square");
+        REQUIRE(row("pad_pause").label=="Toggle shuffle: R1 + Square");
         REQUIRE(parse_pad("SQUARE")==parse_pad("X"));
         n.close();
         g_pad_prompts.update(0,parse_pad("X"),false,true);
@@ -525,7 +525,7 @@ static int check_native_radio(){
         REQUIRE(row("pad_wheel_source").label=="Next source: X");
         REQUIRE(row("scrub_step_seconds").help.find("RT: Fast-forward\nLT: Rewind")!=std::string::npos);
         REQUIRE(row("scrub_step_seconds").help.find("R2:")==std::string::npos);
-        REQUIRE(row("pad_pause").label=="Play / pause: RB + X");
+        REQUIRE(row("pad_pause").label=="Toggle shuffle: RB + X");
         REQUIRE(row("pad_wheel_vol_down").label=="Volume down: B");
         REQUIRE(row("pad_wheel_vol_up").label=="Volume up: Y");
         n.close();

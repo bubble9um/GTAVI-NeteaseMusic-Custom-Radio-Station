@@ -122,7 +122,7 @@ static int direct_settings_flow() {
     T(focus_row(m,"Remove link")); m.choose();
     T(removed==1);
     m.back(); T(m.view().title=="Music sources");
-    T(select_category(m,"Controls") && focus_row(m,"Play / pause"));
+    T(select_category(m,"Controls") && focus_row(m,"Toggle shuffle"));
     m.choose(); T(focus_row(m,"Controller")); m.choose();
     T(m.capturing() && glyph("RMB",Face::prompt_key,footer_y,1) && glyph("Esc",Face::prompt_key,footer_y,1) && !glyph("B",Face::prompt_xbox,footer_y,1));
     m.back(); T(!m.capturing());
@@ -417,7 +417,7 @@ static int settings_flow() {
     T(focus_row(m, "Any taste")); m.choose();
     T(disk["world_genre"] == "any" && focus_row(m, "Custom Radio chance"));
     T(select_category(m,"Controls"));
-    T(focus_row(m, "Play / pause"));
+    T(focus_row(m, "Toggle shuffle"));
     {
         const auto v = m.view();
         const size_t slot = v.selected - v.first;
@@ -524,13 +524,13 @@ static int setting_description_flow() {
     T(std::find(lines.begin(),lines.end(),"Off: Only you can tune in.")!=lines.end());
 
     T(browse("Controls"));
-    T(focus_row(m, "Play / pause"));
-    T(draws("Pause or resume playback while tuned to Custom Radio."));
+    T(focus_row(m, "Toggle shuffle"));
+    T(draws("Toggle shuffle on or off while tuned to Custom Radio. Saved to radio.ini."));
     T(m.view().defaults=="Default: keyboard PAUSE. controller Unassigned.");
     m.choose(); T(focus_row(m, "Controller"));
-    T(draws("Pause or resume playback while tuned to Custom Radio."));
+    T(draws("Toggle shuffle on or off while tuned to Custom Radio. Saved to radio.ini."));
     m.choose();
-    T(m.capturing() && draws("Pause or resume playback while tuned to Custom Radio."));
+    T(m.capturing() && draws("Toggle shuffle on or off while tuned to Custom Radio. Saved to radio.ini."));
     T(m.view().defaults=="Default: Unassigned.");
 
     T(browse("Music sources", true));
@@ -747,7 +747,7 @@ static int organized_settings_flow() {
     T(!m.editing() && disk.at("now_playing") == "2");
 
     T(browse(false, "Controls"));
-    for (const char *label : {"Play / pause", "Next track", "Previous track",
+    for (const char *label : {"Toggle shuffle", "Next track", "Previous track",
                               "Volume up", "Volume down", "Next source", "Previous source"})
         T(focus_row(m, label));
     T(!focus_row(m, field("key_next_track")->label) && !focus_row(m, field("pad_next_track")->label));

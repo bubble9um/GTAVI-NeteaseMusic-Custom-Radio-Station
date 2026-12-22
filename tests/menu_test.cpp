@@ -92,7 +92,7 @@ static int audited_layout_flow() {
     m.choose();T(m.editing() && m.view().rows.size()==3);m.back();
     T(focus_row(m,"Station name"));m.choose();
     T(m.view().text_entry && footer("Tab") && footer("Move focus") && !footer("WASD"));m.back();
-    T(select_category(m,"Controls") && focus_row(m,"Play / pause"));m.choose();
+    T(select_category(m,"Controls") && focus_row(m,"Toggle shuffle"));m.choose();
     T(focus_row(m,"Keyboard"));m.choose();
     T(m.view().recording_key && footer("Stop recording") && !footer("WASD"));m.back();m.back();m.back();
     T(select_category(m,"World radios") && focus_row(m,"Genre filter"));
@@ -237,9 +237,9 @@ int main(int argc, char **argv) {
         T(G{}.poll(0, true, true, 0, true, 0xffff, 1000) == G::none);
         // The legend shows the hold time from radio.ini; 0 s acts on press, so no "hold".
         T(fm::hold_label("Next source", 4) == "Next source (hold 4s)");
-        T(fm::hold_label("Play / pause", 2) == "Play / pause (hold 2s)");
-        T(fm::hold_label("Play / pause", 1.5f) == "Play / pause (hold 1.5s)");
-        T(fm::hold_label("Play / pause", 0.25f) == "Play / pause (hold 0.3s)");
+        T(fm::hold_label("Toggle shuffle", 2) == "Toggle shuffle (hold 2s)");
+        T(fm::hold_label("Toggle shuffle", 1.5f) == "Toggle shuffle (hold 1.5s)");
+        T(fm::hold_label("Toggle shuffle", 0.25f) == "Toggle shuffle (hold 0.3s)");
         T(fm::hold_label("Next source", 0) == "Next source");
     }
     {
