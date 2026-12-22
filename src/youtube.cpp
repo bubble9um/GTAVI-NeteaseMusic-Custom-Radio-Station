@@ -778,7 +778,7 @@ void cacher()
                 if (trial_clip(full_seconds, got_seconds)) {
                     mark_trial_id(id);
                     if (!g_cookie_warned.exchange(true))
-                        L("netease: cookie may be expired, please re-export");
+                        L("netease: 30-second preview only (cookie expired or account has no full-track access)");
                     DeleteFileW(have.c_str());   // don't keep a 30 s preview as the cached song
                     continue;
                 }

@@ -1,739 +1,429 @@
-GTA6 CUSTOM RADIO
-=================
+GTA6 自定义电台（网易云音乐支持版）
+====================================
 
-Play your own station in GTA VI. Use local music, YouTube playlists, Plex,
-Subsonic servers (Navidrome, Gonic) or Spotify in a car or at a speaker.
+在 GTA VI 里播放你自己的电台：本地音乐、YouTube / YouTube Music、SoundCloud、
+网易云音乐、Plex、Subsonic（Navidrome、Gonic 等）。
 
-Rename your station and change controls in the pause menu. Use your own logo.
-Custom doesn't add in-game DJ breaks or commercials.
+本包是 kunaiss/GTA-6-Custom-Radio-Station 的第三方 fork，主要面向中文用户，
+重点增强网易云音乐体验。原项目的创意与绝大部分实现都来自原作者及贡献者；
+本 fork 仅做增量修改。原版中的 Spotify、Apple Music、TIDAL 在线播放控制已从
+本 fork 当前构建中移除（使用空实现替代），菜单不再提供这些音源；如需这些功能
+请使用上游原版。
 
-QUICK START
------------
+本 fork 的主要改动：
+- 网易云音乐独立文件 netease.txt、独立菜单入口，旧 youtube.txt 中的网易云
+  链接会在启动时自动迁移；
+- 支持 netease-cookies.txt（Netscape 格式，含 MUSIC_U）播放 VIP 歌曲，
+  菜单可检查登录状态；自动识别并清理 30 秒试听缓存；
+- 默认关闭随机播放；
+- 缓存分目录：cache\youtube-cache 与 cache\netease-cache，新增独立限额
+  netease_cache_mb；
+- 游戏内电台按键提示汉化为中文（字体优先 HarmonyOS Sans SC，缺失时回退
+  Microsoft YaHei UI）；
+- 自动生成的 youtube.txt、netease.txt、netease-cookies.txt、plex.txt 为中文；
+- 修复来电状态残留导致的卡死；暂停时仍可切歌和切换来源；
+- VISE 的 Custom Radio Settings 设置页保持英文（仅汉化电台画面提示）。
 
-For GTA VI 1.0.2.1 on Windows with a VISE-compatible runner. Using Frontier? Read
-the Frontier setup instructions first.
+前置条件（必读）
+----------------
 
-1. Close the game. Extract the whole ZIP outside your game and runner folders.
-   Keep plugins and SOURCE.txt next to Install-GTA6-Custom-Radio.cmd. Run that
-   file from the extracted folder.
-2. Choose [1] Install / Update and select your runner folder. At the VISE prompt,
-   choose 1 for a fresh install or 2 to keep a working VISE.
-3. Add music. Start the game and open Pause > Custom Radio Settings > Sources >
-   Local Files > Open Music Folder. Drop in your songs or choose another source.
-4. Tune in. Get in a car and select Custom on the radio wheel. With the wheel
-   open, switch sources with Page Down on keyboard, X on Xbox or Square on
-   PlayStation. For one ready-made layout per device, set a controls preset
-   (see Controls presets below).
+本模组依赖 VISE 才能加载，不是把 .asi 放进 plugins 就能单独运行：
 
-LISTENING IN THE GAME
----------------------
+1. Windows 上的 GTA VI 1.0.2.1；
+2. 兼容 VISE 的 runner（例如 Larp、Vodka、Frontier 等）；
+3. VISE 脚本扩展/加载器（https://github.com/letilav0/VISE/releases/latest）。
+   可以先安装 VISE，或在运行本模组安装器时选择 [1] VISE and Custom Radio
+   自动下载/安装/更新。没有 VISE 时插件不会被加载，游戏里不会出现 Custom
+   电台。本 fork 基于 VISE v0.9.1 构建和验证；已有可用
+   VISE 时可选 [2] Custom Radio only 只更新电台。Frontier 使用内置 host，
+   不要重复安装 VISE。
 
-- Cars: Turn off the radio to silence Custom. To leave the engine and radio
-  running when you get out, double-tap the exit button.
-- Speakers: Tune a supported speaker or stereo to Custom. Its low, medium or high
-  volume setting applies on top of Custom's volume.
-- Pausing: Music pauses with the game. Switching apps alone doesn't pause it by
-  default. To change that, enable Playback > Pause when unfocused.
-- Coming back: Custom remembers your last music source. If your car loads on a
-  different station, select Custom again. Spotify waits for you to request
-  playback.
+本仓库只保存源码，不直接存放编译好的 gta6-custom-radio.asi。推送到 main 时
+GitHub Actions 会编译并发布 Release（GTA6-Custom-Radio.zip 与安装器）。如果
+Releases 页面暂无附件，请按“从源码构建”自行编译，或在 GitHub 仓库 Settings >
+Actions 中启用 Actions 后触发构建。
 
-MUSIC SOURCES
--------------
+快速开始
+--------
 
-Local files
-~~~~~~~~~~~
+适用于 Windows 上的 GTA VI 1.0.2.1，需要兼容 VISE 的 runner，并请先确认已安装
+VISE（见上一节）。
 
-Add songs or entire folders to music. Custom scans subfolders and picks up changes
-within a few seconds. New songs join the queue without reshuffling the tracks
-still to come.
+1. 关闭游戏。把整个 ZIP 解压到游戏目录和 runner 目录之外，保持 plugins、
+   SOURCE.txt 与 Install-GTA6-Custom-Radio.cmd 在同一目录，然后从解压目录
+   运行安装器。
+2. 选择 [1] Install / Update，选择 runner 所在目录。遇到 VISE 提示时：
+   全新安装选 1，已有可用 VISE 选 2（只更新电台）。
+3. 添加音乐：启动一次游戏，打开 Pause > Custom Radio Settings > Sources >
+   Local Files > Open Music Folder，放入歌曲或选择其他来源。
+4. 收听：坐进车里，在电台轮盘选择 Custom。轮盘打开时，键盘 Page Down、
+   Xbox X、PlayStation 方块 可以切换来源；也可在 Controls 里选择按键预设。
 
-- Formats: MP3, FLAC, WAV, OGG, MP4, M4A, AAC and WMA. Windows decodes the last
-  four. Windows N editions may need the Media Feature Pack. MP4 videos play as
-  audio.
-- Song names: The wheel uses the title and artist tags when available. Otherwise
-  it shows the filename.
-- Remove a song: Open Sources > Local Files, select a song, choose Remove song and
-  confirm. The mod moves it to removed-music in your radio folder.
-- Undo a removal: Move the song back into music. Keep the original album subfolder
-  if you want it, and avoid overwriting a song with the same name. Files deleted
-  in Explorer don't go to removed-music.
+游戏内收听
+----------
 
-YouTube and YouTube Music
-~~~~~~~~~~~~~~~~~~~~~~~~~
+- 车内：关闭电台即可让 Custom 静音。下车时想保持引擎和电台开启，双击下车键。
+- 扬声器：把支持的世界扬声器或音响调到 Custom，其低/中/高音量会叠加在
+  Custom 音量之上。
+- 暂停：音乐随游戏暂停。仅切换窗口默认不暂停；需要的话打开
+  Playback > Pause when unfocused。
+- 回来续听：Custom 会记住上次的音乐来源；上车若在别的电台，再选一次 Custom。
 
-Videos and playlists must be public or unlisted. Private links won't play. This
-applies to the songs inside a playlist too.
+音乐来源
+--------
 
-1. Copy a video or playlist link.
-2. Open Sources > YouTube Links > Add copied link.
-3. Wait for Ready, then tune to Custom and switch to the new source. If the status
-   is Failed, open the entry and choose Retry link.
+本地音乐
+~~~~~~~~
 
-Different links to the same video count once. Playlists stay separate.
+把歌曲或整个文件夹放进 music。Custom 会扫描子文件夹，几秒内识别改动；
+新歌加入队列时不会打乱尚未播放的歌曲。
 
-No free slot means the source list is full. Remove an unused source and restart
-the game.
+- 格式：MP3、FLAC、WAV、OGG、MP4、M4A、AAC、WMA。后四种由 Windows 解码，
+  Windows N 版可能需要 Media Feature Pack。MP4 视频按音频播放。
+- 歌曲名：优先使用标签里的标题和歌手，没有标签时显示文件名。
+- 移除歌曲：打开 Sources > Local Files，选中歌曲，选择 Remove song 并确认；
+  文件会移到电台目录下的 removed-music。
+- 恢复移除：把文件移回 music 即可；需要时保留原专辑子目录，避免覆盖同名文件。
+  在资源管理器里直接删除的文件不会进入 removed-music。
 
-On first use, the mod downloads yt-dlp, Deno and FFmpeg to tools (about 150 MB).
-Watch the youtube: lines in radio.log for progress. New songs can take a few
-seconds to start. The mod downloads ahead and checks for yt-dlp updates
-automatically by default.
+YouTube 和 YouTube Music
+~~~~~~~~~~~~~~~~~~~~~~~~
 
-Removing a link leaves downloaded audio in the cache. The default YouTube cache
-limit is 2 GiB. Change it under Advanced > YouTube.
+视频和播放列表必须公开或不公开列出，私密链接无法播放（播放列表里的歌曲
+也一样）。
 
-Preload (also under Advanced > YouTube) helps with big playlists, where most
-songs aren't saved yet and each one has to stream before it plays. When a
-YouTube source starts, the mod saves its upcoming songs in the background,
-either a number of songs or a total size (for example 500 MiB), and then goes
-back to saving just the next few. Songs already saved count, the preload size
-can't be more than the cache, and it runs once per source each game session.
-Each saved song is logged as "youtube: saved ..." in radio.log, with how long
-it took.
+1. 复制视频或播放列表链接。
+2. 打开 Sources > YouTube Links > Add copied link。
+3. 等状态变成 Ready，切到 Custom 并切换到新来源；若显示 Failed，打开条目
+   选择 Retry link。
 
-You can also edit youtube.txt while playing. Use one link per line. To name a
-source, put its name before the link, for example Chill
-Mix=https://music.youtube.com/playlist?list=....
+同一个视频的不同链接只算一次；不同播放列表各自独立。提示 No free slot
+表示来源已满，移除不用的来源并重启游戏。
 
-NetEase Cloud Music links are kept in their own file, netease.txt (see NetEase
-Cloud Music below).
+首次使用会下载 yt-dlp、Deno 和 FFmpeg 到 tools（约 150 MB）。在 radio.log
+里看 youtube: 开头的行。新歌可能需要几秒才开始播放。默认会自动下载并检测
+yt-dlp 更新。移除链接不会删除已下载缓存。
 
-Only download music you have permission to use. See
-https://www.youtube.com/static?template=terms
+YouTube 默认缓存上限为 2 GiB，位于 cache\youtube-cache，可在
+Advanced > YouTube 修改。Preload 可在大播放列表时提前保存后续歌曲，可按
+歌曲数量或总大小（如 500 MiB）设置：每个来源每局只运行一次，已保存的歌曲
+计入，大小不能超过缓存，缓存满时提前停止。
+
+也可以直接编辑 youtube.txt，每行一条链接，可在前面写名称，例如：
+  Chill Mix=https://music.youtube.com/playlist?list=...
+
+网易云音乐链接请写在 netease.txt。请只下载你有权使用的音乐，并遵守
+YouTube 的服务条款。
 
 SoundCloud
 ~~~~~~~~~~
 
-SoundCloud links work like YouTube links: add them the same way (Sources >
-YouTube Links > Add copied link) or put them in youtube.txt. A track, a set
-(playlist), or an artist's tracks or likes page each becomes a source on Custom.
-Reading a big set the first time can take a while. Go+ tracks may only play a
-30-second preview, and private links with a secret token aren't supported. See
-https://soundcloud.com/terms-of-use
+SoundCloud 链接的添加方式与 YouTube 相同（Sources > YouTube Links >
+Add copied link，或写入 youtube.txt）。单曲、歌单（set）、艺人的曲目或喜欢
+页面都可以作为 Custom 的来源，歌曲保存在同一个 YouTube 缓存目录。
 
-NetEase Cloud Music
-~~~~~~~~~~~~~~~~~~~
+- 第一次读取大型歌单可能较慢：SoundCloud 只提供曲目编号，mod 需要逐首查询名称。
+- SoundCloud Go+ 曲目可能只播放 30 秒试听，部分地区可能无法播放；不支持带私密
+  token 的链接。
+- 请遵守 SoundCloud 的服务条款。
 
-NetEase Cloud Music links have their own menu and file. Add them the same way
-(Sources > NetEase Cloud Music > Add copied link) or put them in netease.txt.
-A music.163.com song or playlist becomes a source on Custom; next/previous
-track, shuffle and the song cache work the same as for YouTube. youtube.txt is
-only for YouTube and SoundCloud links, so NetEase links left in it are moved to
-netease.txt at startup.
+网易云音乐
+~~~~~~~~~~
 
-- Both https://music.163.com/song?id=... and
-  https://music.163.com/#/song?id=... (including y.music.163.com) are accepted.
-  Playlists use .../playlist?id=....
-- VIP songs: without a login cookie NetEase plays VIP songs as 30-second
-  previews. Sign in at music.163.com in your browser, export the site's cookies
-  as a Netscape cookies.txt (it must contain MUSIC_U, usually __csrf too), and
-  replace netease-cookies.txt in the radio folder with it. The file is passed
-  to yt-dlp for NetEase requests only. Sources > NetEase Cloud Music > Check
-  login status shows whether the cookie is missing, signed in (nickname and
-  VIP type), or expired. If it expires, export a fresh file; restarting the
-  game clears old 30-second preview clips from the cache once. Keep the file
-  private: it gives access to your account.
-- Songs are read by the bundled yt-dlp, so availability, region locks and
-  login/VIP restrictions follow what yt-dlp can access from your account. Some
-  tracks may be unavailable or lower quality.
-- Check NetEase Cloud Music's terms before using this feature.
+网易云音乐有独立文件和菜单：Sources > NetEase Cloud Music > Add copied link，
+或直接编辑 netease.txt。music.163.com 的歌曲或歌单会成为 Custom 的来源；
+切歌、随机播放和缓存逻辑与其他来源一致。youtube.txt 只用于 YouTube /
+SoundCloud，启动时会自动把里面的网易云链接迁移到 netease.txt。
 
-Spotify
-~~~~~~~
+- 支持 https://music.163.com/song?id=... 与 https://music.163.com/#/song?id=...
+  （包括 y.music.163.com）；歌单为 .../playlist?id=...。
+- VIP 歌曲：没有登录 Cookie 时，网易云会把 VIP 歌曲只播放 30 秒试听。
+  用浏览器登录 music.163.com 并导出该站点的 Netscape 格式 cookies.txt
+  （必须包含 MUSIC_U，通常还包含 __csrf），用它整体替换电台目录里的
+  netease-cookies.txt。注意保留第一行 "# Netscape HTTP Cookie File"，
+  不要把 Cookie 行追加在模板注释后面。插件只对网易云请求把该文件传给
+  yt-dlp，绝不会用于 YouTube 或 SoundCloud。
+- 在游戏里用 Sources > NetEase Cloud Music > Check login status 查看：
+  未配置 / 已登录（昵称与 VIP 类型）/ Cookie 过期。配置 Cookie 并重启游戏后，
+  会自动清理一次旧的 30 秒试听缓存。
+- 如果仍只有 30 秒试听：可能是 Cookie 过期，或该账号没有这首歌的完整播放
+  权限（例如“看广告免费听”的临时权益目前不会被 yt-dlp 识别）。日志中会写
+  "30-second preview only"。
+- 请妥善保管 netease-cookies.txt：它等同于你的网易云登录凭证，不要发给别人
+  或上传到网上。Cookie 过期后重新导出覆盖并重启游戏即可。
+- 歌曲由内置 yt-dlp 解析；可用性、地区限制和 VIP 权限取决于账号与 yt-dlp
+  的能力，部分歌曲可能不可用或音质较低。请遵守网易云音乐用户协议。
 
-Start a song in Spotify, then select Spotify as your source on Custom. You sign in
-through Spotify, not the mod. The mod uses Windows media controls.
-
-- Desktop app: With game audio and Windows process capture available, Spotify
-  plays through the car or speaker with the game's sound effects. The mod lowers
-  Spotify's own output so you don't hear it twice. If capture fails, it tries
-  direct playback.
-- Web player: Audio goes straight through the browser, without the game's
-  directional sound or muffling. Leave game audio on for your other sources.
-  Volume changes affect the whole browser, so keep other tabs quiet.
-- Microsoft Store and Spotifast: The Spotify app from the Microsoft Store and
-  Spotifast count as the desktop app too.
-- Spotifast with Soloist on Windows / Vodka. Start Spotifast with local Soloist
-  selected before starting the game. Use wheel mode, game sound and the Automatic
-  or Desktop app player. Under Advanced > Spotifast / Soloist, Prepare early
-  lowers the extra Windows session and holds it through pauses. Restart after
-  changing this switch. Separate playback (game_sound=0) skips this helper.
-  In-app volume is a saved target. Limit only lowers a higher app level.
-  Fixed may raise it. Unmanaged leaves it alone. 75% is a quality reference.
-  Start low. High levels can distort audio and damage hearing. Pause before
-  exiting. The worker can wait up to 60 seconds for safe restoration.
-  Manual changes take priority. See soloist-mixer.log next to radio.ini.
-
-The Soloist worker keeps the desktop level low across source changes. For other
-Spotify players the mod restores the mixer levels it changed when you switch
-sources or close the game normally. It respects later manual adjustments.
-
-Advanced > Spotify > Player defaults to Automatic, which prefers the desktop app.
-Open Spotify if closed can launch the app when you select Spotify. Loading a save
-alone doesn't start it. If your car loads on Custom and Spotify is silent, switch
-away and back.
+注：本 fork 已移除 Spotify、Apple Music、TIDAL 播放控制，不提供相应音源。
 
 Plex
 ~~~~
 
-Start the game once, then open plex.txt in your radio folder. Fill in server= with
-your server address and port, for example http://127.0.0.1:32400 for this PC. Fill
-in token= with your Plex token.
+先启动一次游戏，再打开电台目录里的 plex.txt：
 
-To find it in Plex Web, open a song's ... > Get Info > View XML and look for
-X-Plex-Token in the address. Keep the token and plex.txt private.
+- server=：Plex 地址和端口，例如 http://127.0.0.1:32400（本机）；
+- token=：你的 Plex 令牌。可在 Plex Web 打开歌曲的 ... > Get Info >
+  View XML，在页面地址中查找 X-Plex-Token。
 
-Choose what to put on the wheel, then restart the game:
+请保管好 plex.txt 与令牌。选择要放到轮盘上的内容后重启游戏：
+- *：所有音乐播放列表，每个播放列表一个来源；
+- library：整个音乐库作为一个来源；
+- 每行写一个播放列表名称：只显示这些播放列表。
 
-- * for all music playlists, one source per playlist.
-- library for your whole library as one source.
-- One playlist name per line to include only those playlists.
+Custom 会边播边下载并预取下一首。Plex 缓存在 cache\plex，大小由 plex.txt
+的 cache_mb 控制（默认 2048 MiB）。
 
-Custom downloads songs from your server as you play and fetches the next one
-ahead. Plex has a separate cache in cache\plex. Set its size in plex.txt with
-cache_mb (default 2048 MiB).
-
-Subsonic (Navidrome, Gonic and others)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Start the game once, then open subsonic.ini in your radio folder. Fill in server=
-with the address and port you open in a browser, for example
-http://192.168.1.20:4533, and your username= and password=. Then restart the game.
-
-Choose what to add to Custom:
-
-- library=1 adds Subsonic Library, all the music on the server.
-- shuffle=1 adds Subsonic Shuffle, 500 random songs chosen by the server each
-  time the game starts.
-- playlist=* adds every playlist as its own source. To choose some, use one
-  playlist=Name line for each. Leave it empty for none.
-- max_bitrate= has the server convert songs above this many kbit/s to MP3 (32 to
-  320). 0 (the default) plays them as they are.
-- cache_mb= limits the song cache in cache\subsonic (default 2048 MiB).
-
-The mod remembers the lists in cache\subsonic-lists.json, so Custom has them at
-once at the next start, also when the server is away. The file holds song names
-and ids, never your login.
-
-The mod sends a token made from your password and a new random value with each
-request, never the password itself, and doesn't write your login to radio.log.
-The password is readable in subsonic.ini: keep that file private and use a
-separate server account if you can. Outside your home network, use an https://
-address. Windows must trust the server's certificate.
-
-If it doesn't play, search radio.log for "subsonic:". If the server is off, the
-mod tries again every 30 seconds. After a wrong username or password it stops
-until you restart, so your account doesn't get locked. LDAP accounts often can't
-use tokens.
-
-Formats the mod can't play, such as Opus, are converted to MP3 by the server,
-which needs FFmpeg for that. Gonic only converts for apps you've set up: in its
-web page, add an MP3 transcoding profile for the client GTA6CustomRadio.
-
-LYRICS
-------
-
-Turn on Appearance > Show lyrics in Custom Radio Settings. The current synced
-line of the song playing on Custom shows at the bottom of the screen (one line),
-for every source Custom plays. Lyrics come from LRCLIB (https://lrclib.net) and
-are cached in the lyrics folder beside radio.ini: the first play of a song needs
-internet, and a song, ad or stream without synced lyrics shows nothing. The line
-is drawn in its own click-through window, so it stays out of the game's own
-recordings and screenshots.
-
-More options are in radio.ini (restart after editing):
-
-lyrics_x, lyrics_y       horizontal position and top edge, fractions of the window (0.5 = centre)
-lyrics_size              text height, fraction of the window height
-lyrics_color, lyrics_bg  RRGGBB or RRGGBBAA; an alpha of 00 in lyrics_bg draws no bar
-lyrics_shadow            1 = drop shadow
-lyrics_italic, lyrics_weight  slant and thickness (100-900)
-lyrics_note              show the music note before the line
-lyrics_track             show "Title|Artist: " before the line; cut with lyrics_title_chars and lyrics_artist_chars
-lyrics_font              font face name; empty uses Segoe UI for Latin text and Microsoft YaHei UI for other scripts
-lyrics_offset_ms         negative shows the lyrics sooner, positive later
-lyrics_max_chars         cut longer lines (0 = no limit)
-
-CONTROLS
---------
-
-These are the defaults for a fresh install (controls_preset=custom). Updates
-keep your existing bindings.
-The wheel shows your assigned shortcuts. A dash means unassigned. The Custom
-on/off shortcut and controller shortcuts for when the wheel is closed start
-unassigned.
-
-Action                 Keyboard    Xbox             PlayStation
----------------------  ----------  ---------------  -----------------
-Next / previous song   End / Home  D-pad Up / Down  D-pad Up / Down
-Play / pause           Pause       -                -
-Rewind / fast-forward  U / O       LT / RT          L2 / R2
-Volume down / up       - / =       B / Y            Circle / Triangle
-Next source            Page Down   X                Square
-Previous source        Page Up     -                -
-
-Keyboard: Only seeking requires the wheel or a supported speaker screen. Song and
-source shortcuts work when Custom is selected nearby. Volume keys always adjust
-Custom.
-
-Controller: Use the listed buttons with the wheel or speaker screen open. Volume
-buttons adjust Custom or the built-in stations separately, five points per press
-by default. For optional shortcuts with the wheel closed, see Advanced >
-Controller - Anytime.
-
-DualSense, DualSense Edge and DualShock 4 work directly without DSX or DS4Windows.
-If your controller appears as an Xbox device, choose PlayStation under Appearance
-> Controller icons. This only changes the prompts.
-
-Previous song: For local, YouTube, Plex and Subsonic tracks, this restarts the
-current song once you're more than three seconds in. Press again near the
-beginning to go back a song. Spotify handles Previous itself.
-
-Seeking: With Custom playing, release the accelerator or brake before using the
-triggers. A light press or a keyboard step moves one second. A full press moves
-five seconds by default. Adjust Seek step under Controls > Controller - Radio
-wheel. Hold to repeat. Live streams can't seek. Spotify controls depend on the
-player.
-
-Rebinding: Select the action under Controls or Advanced > Controller - Anytime.
-Choose Change key or Change button, release the controls, then press your new key
-or button combination. Review it and choose Save. Don't include the button that
-opens the wheel in a wheel binding.
-
-Controls presets
-~~~~~~~~~~~~~~~~
-
-Choose Controls preset at the top of Settings > Controls (or set
-controls_preset in radio.ini) to replace every shortcut with one clean layout,
-then restart the game. The menu reminds you when you save.
-
-custom
-  The default. Your own bindings from the menu or the key_ and pad_ lines.
-auto
-  The keyboard keys and the controller buttons below, all at once. The controls
-  box shows the device you used last and switches as soon as you change device.
-xbox / dualsense
-  Controller buttons only, with Xbox or PlayStation names.
-keyboard
-  Keyboard keys only. The controls box and seek bar show no controller buttons.
-
-The controller layout suits the game's hold D-pad Left radio wheel. Everything
-sits under your right thumb, leaving the D-pad, bumpers (stations) and A / Cross
-(radio on and off) to the game.
-
-Action (wheel open)    Xbox               PlayStation           Keyboard
----------------------  -----------------  --------------------  -----------
-Next / previous song   Tap Menu / View    Tap Options / Create  = / -
-Next / previous source Hold Menu / View   Hold Options / Create . / ,
-                       for 4 s            for 4 s
-Play / pause           Hold RS for 2 s    Hold R3 for 2 s       P
-Repeat song            Hold X for 2 s     Hold Square for 2 s   [
-Volume up / down       Y / B              Triangle / Circle     0 / 9
-Fast-forward / rewind  RT / LT            R2 / L2               O / U
-
-The keyboard keys work without opening the wheel and fit any keyboard,
-including 60% ones without Pause, Home, End or Page keys. Repeat is on [,
-right next to P. Repeat has its own button on controllers, so it never shares
-R3 with play / pause.
-
-A tap changes the song when you let go, so holding never also skips. Change the
-hold times under Controls > Controller - Radio wheel; the controls box shows
-them, for example Next source (hold 4s). Holds work in a car and on foot,
-with headphones or at a speaker. While a preset is set, the menu shows its
-bindings greyed out; choose Custom to change them. Shuffle and Custom on/off
-stay editable under every preset.
-
-IN-GAME SETTINGS
-----------------
-
-Open Pause > Custom Radio Settings, directly below Settings. There's no separate
-gameplay shortcut. Highlight a setting to see its default and when changes take
-effect.
-
-Match the other stations' volume
-  In Playback, start with Custom at 90% and built-in stations at 100%. With game
-  audio, these are roughly equal. It varies by song. The two levels save
-  separately.
-
-Play songs in order
-  Shuffle is off by default, so local, YouTube, Plex and Subsonic tracks play
-  in order. Turn on Playback > Shuffle for random order. Spotify follows if
-  supported. The shuffle shortcut only changes the current session.
-
-Repeat a song
-  Hold R3 on the radio wheel for 2 seconds while the song plays (X on Xbox,
-  Square on PlayStation or [ on keyboard with a controls preset); hold again to
-  stop. Playback > Repeat times sets how many more times it plays (0 = until you
-  stop it). Works on every source but live streams.
-
-Play music kept in another folder
-  Put a Windows shortcut to that folder in the music folder. Its songs play on
-  Custom without being copied.
-
-Resume where I left off when tuning back in
-  Turn off Playback > Radio Clock. By default, track lists keep moving while
-  you're tuned away or out of range. Pausing stops the clock. Spotify and live
-  streams are excluded.
-
-Even out quiet and loud songs
-  Playback > Even out song volume is on by default. Custom uses ReplayGain tags or
-  measures the track. Adjust the target under Advanced > Audio. Changes start with
-  the next song.
-
-Hear Custom in other cars
-  With game audio on, set World > Genre filter to Any taste, then adjust Custom
-  Radio chance. At 10%, about one in ten eligible station choices is Custom. Fixed
-  stations and radios already playing don't change. Choose Off to stop new picks.
-
-Rename the station
-  Edit Appearance > Station name, save and reopen the wheel.
-
-Sliders and switches save automatically. Choose Save for text, exact numbers and
-bindings. Restore default resets one setting. Restore all resets only the current
-tab. Both act immediately and leave music and links alone.
-
-Restart after editing radio.ini directly. See HELP AND LINKS below for the
-settings reference.
-
-Station logo
-~~~~~~~~~~~~
-
-The CUSTOM artwork is built in. Put a square logo.png (ideally 256 x 256) beside
-radio.ini and restart to use your own. To restore the artwork, move your image
-out, keep custom_logo=logo.png and station_icon=-1, then restart. Leave
-custom_logo= empty to use the game's icon instead.
-
-Add logo-off.png beside logo.png (the logo's name with -off) and the wheel shows
-it while Custom isn't the station that plays: with the radio off or on another
-station. Use a square picture without transparent corners. Needs VISE 0.4 or
-later.
-
-Fonts and button icons
-~~~~~~~~~~~~~~~~~~~~~~
-
-Open radio-menu-theme in the radio folder. Replace body.ttf or heading.ttf, or
-swap individual PNGs in prompts using the same filenames. Restart the game. The
-installer fills in missing files without replacing your overrides. The fonts
-aren't installed in Windows. If the theme doesn't load, the mod has fallback fonts
-and button graphics.
-
-INSTALL OR UPDATE
------------------
-
-Close the game. On the first screen, choose [1] Install / Update. Select the
-folder containing your runner executable, paste the path or press B to browse. You
-can also drag the folder or executable onto the installer. For Larp, the parent
-folder works too.
-
-- Standalone installer: Downloads the latest public radio release each time you
-  run it.
-- ZIP: Installs the radio version you extracted. Keep the installer beside plugins
-  and SOURCE.txt. Running the installer on its own can fetch a different version.
-
-Neither updates the radio in the background. Updates keep your settings, bindings,
-music, logo and YouTube links. Coming from 1.6.x? Use the new installer rather
-than replacing just the ASI so you also get the fonts and icons.
-
-Which VISE option should I pick?
+Subsonic（Navidrome、Gonic 等）
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-VISE loads the mod. On standalone runners, the second prompt lets you choose:
+先启动一次游戏，再编辑电台目录里的 subsonic.ini：填写 server=（如
+http://192.168.1.20:4533）、username=、password=，重启游戏。
 
-1 - VISE and Custom Radio
-  Checks for the latest VISE release and installs or updates it if needed, then
-  installs the radio. If you already turned off the overlay, setup asks before
-  enabling it.
+- library=1：添加 Subsonic Library（服务器全部音乐）；
+- shuffle=1：添加 Subsonic Shuffle（每次启动由服务器随机选 500 首）；
+- playlist=*：所有播放列表各自成为来源；也可写多行 playlist=名称；留空则不加；
+- max_bitrate=：让服务器把高于该码率（32–320 kbit/s）的歌曲转成 MP3；0 保持原样；
+- cache_mb=：缓存在 cache\subsonic 的大小，默认 2048 MiB。
 
-2 - Custom Radio only
-  Installs the radio without changing VISE, its settings or input plugins. Choose
-  this to keep a working version.
+列表会缓存到 cache\subsonic-lists.json，下次启动立即可用，服务器离线时也能
+播放已缓存歌曲，后台再向服务器刷新；该文件只保存歌名和 ID，不保存登录信息。
 
-0 - Cancel
-  Stops before changing files.
+每次请求使用由密码和随机值生成的令牌，不发送明文密码，也不会把登录信息写入
+radio.log。但 subsonic.ini 里的密码可读，请保管好该文件，能单独建账号就单独建。
+外网访问请使用 https:// 并确保 Windows 信任服务器证书。
 
-After 1, setup asks whether to also install Kerosene, the mod menu. The answer
-is no unless you type y. Say yes to use Kerosene and Custom Radio together:
-VISE installs Kerosene and runs it itself, so you start the game the usual way
-and both load. Kerosene opens with F4 and VISE Menu with Insert.
+不播放时在 radio.log 搜索 subsonic:。服务器离线时每 30 秒重试；用户名或密码
+错误后会停止重试直到重启，避免账号被锁。LDAP 账号可能无法使用令牌，请改用
+服务器本地账号。不支持的格式（如 Opus）由服务器转 MP3，需要服务器端 FFmpeg；
+Gonic 需要在网页后台为客户端 GTA6CustomRadio 添加 MP3 转码配置。
 
-Already installed Kerosene with its own installer? It replaces VISE's loader
-(xinput1_4.dll) with ViceHook's, so VISE and Custom Radio stop loading. Run
-this installer again: it notices, offers to put VISE's loader back (Kerosene's
-installer keeps it in Kerosene-backup), and can install Kerosene through VISE
-instead.
+界面与提示
+----------
 
-Enter chooses 2 if the installer finds any signs of VISE, even an incomplete
-installation. Otherwise it chooses 1. If you see No complete VISE install
-detected, choose 1 to install VISE unless your runner provides its own compatible
-loader.
+- 游戏内电台按键提示（左下角控件框）已汉化为中文，显示如：自定义电台按键、
+  播放 / 暂停（长按 2 秒）、下一首、上一首、快进、快退、音量增加、音量降低、
+  下一个来源（长按 4 秒）等。
+- 字体优先使用系统安装的 HarmonyOS Sans SC；未安装时回退 Microsoft YaHei UI。
+- VISE 的 Custom Radio Settings 设置页仍为英文，本 fork 只汉化电台画面提示。
+- 自动生成的模板文件 youtube.txt、netease.txt、netease-cookies.txt、plex.txt
+  均为中文说明。
 
-Custom Radio has been tested with VISE 0.4.0, 0.5.0, 0.5.2, 0.6.2, 0.7.1, 0.8.0,
-0.9.0 and 0.9.1. The newest, 0.9.1, is recommended. Update Custom Radio before
-VISE, or both together: Custom Radio 1.9.2 and older can't open their settings on
-VISE 0.9. If one of these is already working, choose 2 to update just the radio. Other versions may work. If setup
-reports an incompatible interface, the radio won't load with that version.
+歌词
+----
 
-Command-line installs
-~~~~~~~~~~~~~~~~~~~~~
+在 Appearance > Show lyrics 打开。Custom 当前歌曲的同步歌词会显示在屏幕底部
+（单行），适用于所有来源。歌词来自 LRCLIB（https://lrclib.net），缓存在
+radio.ini 旁的 lyrics 目录：首次播放需要联网，没有同步歌词的歌曲或直播流不显示。
+歌词绘制在独立的点击穿透窗口中，不会出现在游戏自带录制或截图中。
 
-Replace C:\Games\Larp with your runner folder. The first command requests both
-components without prompting. The second leaves VISE alone.
+更多选项在 radio.ini（修改后重启）：
+  lyrics_x, lyrics_y        水平位置与上边缘，按窗口比例（0.5 为居中）
+  lyrics_size               文字高度，按窗口高度比例
+  lyrics_color, lyrics_bg   RRGGBB 或 RRGGBBAA；lyrics_bg 的 alpha 为 00 不画背景条
+  lyrics_shadow             1 = 文字阴影
+  lyrics_italic, lyrics_weight  斜体与字重（100–900）
+  lyrics_note               显示歌词前的音符
+  lyrics_track              显示 "歌名|歌手: " 前缀，由 lyrics_title_chars /
+                            lyrics_artist_chars 截断
+  lyrics_font               字体名；留空时英文用 Segoe UI，其他文字用中文字体
+  lyrics_offset_ms          负值提前显示，正值延后显示
+  lyrics_max_chars          最大字数（0 = 不限制）
 
-  Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp"
-  Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp" /skipvise
-  Install-GTA6-Custom-Radio.cmd /install "C:\Games\Larp" /kerosene
+电台图标与字体
+--------------
 
-The third also installs Kerosene through VISE.
+内置 CUSTOM 图案。把正方形 logo.png（建议 256×256）放在 radio.ini 旁并重启
+即可使用自己的图标；恢复内置图案时移走图片，保持 custom_logo=logo.png 和
+station_icon=-1 后重启。custom_logo= 留空则只用游戏原生图标。
 
-Runner compatibility
-~~~~~~~~~~~~~~~~~~~~
+把 logo-off.png 放在 logo.png 旁，当 Custom 不是当前播放电台（电台关闭或选中
+其他电台）时显示该图标；需要 VISE 0.4+。
 
-Windows is the tested platform. The installer recognizes larp.exe (including
-CNF-Larp), larpslop.exe, vodka.exe, vesper.exe, victory.exe, foxhound.exe,
-darner.exe, oceandrive.exe and SHADDER (engine-v4\shadder-v4-engine.exe; pick
-the SHADDER folder or engine-v4). Detection doesn't guarantee every build works.
-On Nerr, check for an existing input loader before agreeing to replace it.
+电台目录的 radio-menu-theme 可替换 body.ttf、heading.ttf 或 prompts 下的 PNG
+（文件名见 src/menu_prompts.hpp），重启生效。字体不会安装到 Windows。
 
-Frontier
+操作与按键预设
+--------------
+
+全新安装默认 controls_preset=custom，更新不会覆盖已有绑定。轮盘会显示已分配
+快捷键，横线表示未分配。
+
+  操作              键盘       Xbox        PlayStation
+  下一首/上一首     End/Home   十字键上/下  十字键上/下
+  播放/暂停         Pause      —           —
+  快退/快进         U / O      LT / RT     L2 / R2
+  音量降/升         - / =      B / Y       圆圈 / 三角
+  下一个来源        Page Down  X           方块
+  上一个来源        Page Up    —           —
+
+- 快进/快退需要在轮盘或支持的扬声器界面中操作；歌曲和来源快捷键在附近选中
+  Custom 时可用；音量键始终调整 Custom。
+- 手柄按键需要轮盘或扬声器界面打开。DualSense、DualSense Edge、DualShock 4
+  无需 DSX / DS4Windows；若被识别为 Xbox 设备，可在 Appearance >
+  Controller icons 选择 PlayStation（只改图标提示）。
+- 上一首：本地、YouTube、Plex、Subsonic 曲目播放超过 3 秒后先回本曲开头，
+  在开头附近再按才是上一首。
+- 快进/快退：播放中先松开油门或刹车再按扳机；轻按或键盘步进 1 秒，完全按下
+  默认 5 秒，可长按连发；直播流不能快进。可在 Controls > Controller - Radio
+  wheel 调整。
+- 重新绑定：在 Controls 或 Advanced > Controller - Anytime 选择操作，选
+  Change key / Change button，松开所有按键后按新键或组合，确认并 Save。
+  轮盘绑定不要使用打开轮盘的按键。
+
+按键预设
 ~~~~~~~~
 
-Turn off Custom Radio in the launcher but leave the integrated host on. Select the
-runner folder, not script-host. The installer uses the built-in host. If its
-folders are missing, repair Frontier first. Don't install a second VISE. Uninstall
-the external radio before re-enabling the built-in one.
+在 Settings > Controls 顶部选择 Controls preset（或编辑 radio.ini 的
+controls_preset），修改后需要重启游戏。
 
-Where your files live
-~~~~~~~~~~~~~~~~~~~~~
+  custom    默认，使用你自己的 key_* / pad_* 绑定。
+  auto      同时启用键盘和手柄方案，控件框显示最后使用的设备。
+  xbox      只用手柄，显示 Xbox 按键名。
+  dualsense 只用手柄，显示 PlayStation 按键名。
+  keyboard  只用键盘，不显示手柄按键。
 
-Standalone:
-  <runner EXE folder>\plugins\gta6-custom-radio\
-Frontier:
-  <runner>\bin\script-host\gta6-custom-radio\
+手柄预设为“长按十字键左打开轮盘”设计：轻按 Menu/View 切歌，长按 4 秒切来源，
+长按 RS/R3 2 秒暂停，长按 X/方块 2 秒重复当前歌曲，Y/B（三角/圆圈）调音量，
+RT/LT（R2/L2）快进快退。长按时长可在 Controls > Controller - Radio wheel 调整；
+控件框会显示“下一个来源（长按 4 秒）”这类提示。
 
-Larp usually keeps its executable in bin. If vodka.exe is in the main folder, look
-for plugins right there.
+游戏内设置
+----------
 
-Back up music, removed-music, radio.ini, youtube.txt, netease.txt,
-netease-cookies.txt, plex.txt,
-subsonic.ini, logo.png and any custom theme files before moving installations.
+打开 Pause > Custom Radio Settings（在 Settings 下方）。高亮设置可查看默认值、
+说明和生效时机。该设置页仍为英文。
 
-Free up space or reset saved playback
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+常用技巧：
+- 音量匹配：使用游戏音频时，Custom 90% 约等于内置电台 100%（因歌而异）。
+- 顺序播放：shuffle 默认关闭；需要随机时在 Playback > Shuffle 打开。
+- 重复歌曲：播放时在轮盘长按 R3（或预设中的 X / 方块 / [）2 秒重复，再长按
+  停止；Repeat times 设置重复次数（0 = 直到手动停止）。
+- 记住进度：开启 Sources > Remember song position，重启后继续上次歌曲位置。
+- 均衡响度：Playback > Even out song volume 默认开启。
+- 世界电台：World > Genre filter 设为 Any taste 后调整 Custom Radio chance，
+  其他车辆和地点也可能播放 Custom。
+- 歌词：Appearance > Show lyrics。
+- 滑块和开关自动保存；文本、精确数字、按键需要 Save；Restore default 恢复
+  单项，Restore all 只恢复当前标签页。
+所有配置项（含只能改 INI 的）见项目 SETTINGS.md。
 
-Close the game first.
+安装、更新与卸载
+----------------
 
-- cache holds downloaded YouTube songs, the separate cache\plex and
-  cache\subsonic folders and the remembered Subsonic lists. Clear only the cache
-  you want to rebuild. The mod will download those songs again.
-- tools contains YouTube helpers. Missing tools download again if
-  youtube_auto_download=1.
-- loudness.txt stores measurements. Deleting it makes the mod measure songs again.
-- state.ini remembers the last station and source. Remove it only to forget those
-  choices.
+关闭游戏。安装器首页选择 [1] Install / Update，再选择包含 runner 可执行文件
+的目录（可粘贴路径、按 B 浏览或拖拽）。Larp 的上层目录也可以。
 
-Uninstall
-~~~~~~~~~
+- 安装器会保留你的设置、按键、音乐、台标、youtube.txt、netease.txt、
+  netease-cookies.txt、plex.txt、subsonic.ini。
+- 手动更新：替换 plugins\gta6-custom-radio.asi、电台目录里的 custom-index.lsix
+  和 dj-index.lsix，并同步 fonts、radio-menu-theme（不要覆盖个人文件）。
+- 卸载：安装器首页选择 [2] Uninstall；问 "Delete that folder too?" 时选 No
+  可保留歌曲、设置和链接。
+- 手动卸载：只删除 plugins\gta6-custom-radio.asi。
 
-Close the game and choose [2] Uninstall on the first installer screen. Answer No
-to "Delete that folder too?" to keep your songs, settings, links and recoverable
-tracks. VISE stays installed. Frontier keeps its shared profile.
+VISE 选项：1 = 同时检查/安装 VISE，再安装电台；2 = 只更新电台，不动 VISE；
+0 = 取消。本 fork 基于 VISE v0.9.1 构建并验证，建议使用 v0.9.1。
 
-Manual install, update and removal on standalone runners
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+文件位置：
+  独立 runner：<runner EXE 目录>\plugins\gta6-custom-radio\
+  Frontier：   <runner>\bin\script-host\gta6-custom-radio\
 
-Install VISE first (https://github.com/letilav0/VISE/releases/latest). For a new
-installation, copy the extracted plugins folder next to the runner EXE. Remove any
-old gta6-fm.asi before starting. The new radio won't load alongside it.
+移动安装前备份：music、removed-music、radio.ini、youtube.txt、netease.txt、
+netease-cookies.txt、plex.txt、subsonic.ini、logo.png 以及自定义主题文件。
 
-To update, replace gta6-custom-radio.asi in plugins and both custom-index.lsix and
-dj-index.lsix in the radio folder. Copy fonts and radio-menu-theme without
-overwriting personal files. Keep your own radio.ini, youtube.txt, netease.txt
-and netease-cookies.txt.
+缓存与重置：
+  cache\youtube-cache   YouTube / SoundCloud 缓存（youtube_cache_mb，默认 2048 MiB）
+  cache\netease-cache   网易云缓存（netease_cache_mb，默认 2048 MiB）
+  cache\plex            Plex 缓存
+  cache\subsonic        Subsonic 缓存
+  tools                 yt-dlp、Deno、FFmpeg 等工具
+  loudness.txt          响度测量数据，删除后重新测量
+  state.ini             上次电台与来源
+旧版放在 cache 根目录的歌曲会在启动时自动迁移到新目录。
 
-To remove the mod by hand, delete only plugins\gta6-custom-radio.asi.
+常见问题与故障排查
+------------------
 
-FAQ
----
+没有 radio.log：确认实际启动的 runner 的电台目录；独立安装时
+gta6-custom-radio.asi 在 plugins 下；也可查看 vise.log。
 
-Can I add music while playing? Yes. Add files to music or links under Sources >
-YouTube Links or Sources > NetEase Cloud Music. Plex and Subsonic configuration
-changes need a restart.
+没有 Custom 电台：下车再上车；检查 radio.log 的 wheel: 行，确认没有旧版
+gta6-fm.asi。
 
-Can I use Spotify Free? Yes. The mod doesn't require Premium. Ads and Spotify's
-playback rules still apply.
+没有声音：检查所选来源、Custom 音量、游戏媒体音量；扬声器还要检查自身音量。
 
-Can I use a private YouTube playlist? No. Make it unlisted or public first.
+没有本地音乐来源：确认歌曲在当前配置的 music 目录，等待几秒后刷新
+Sources > Local Files。
 
-Can I use my own logo? Yes. Put logo.png next to radio.ini and restart.
+网易云歌单 0 首 / 在线歌单不显示：检查网络、链接是否公开，查看 radio.log
+里的 youtube: reading、youtube: N song(s) 或 yt-dlp failed。若配置了
+netease-cookies.txt，确认首行是 "# Netscape HTTP Cookie File" 且 MUSIC_U
+有非空值。
 
-Will an update delete my music or settings? No. Use Install / Update, not
-Uninstall.
+网易云歌曲只有 30 秒：Cookie 未配置/已过期，或账号没有完整播放权限（看广告
+免费听权益通常不被 yt-dlp 识别）。用 Check login status 检查；日志中会出现
+30-second preview only。
 
-Can I keep my VISE version? Yes. Choose Custom Radio only at the second prompt.
-You still need a compatible loader.
+YouTube 无法播放：检查链接可见性和网络，查看日志 youtube: 行；确认
+youtube_auto_update=1，重启后重试链接。
 
-TROUBLESHOOTING
----------------
+进度条或控件提示不显示：在 Appearance 检查 Show progress bar、Show radio
+controls；检查 vise.ini 的 enable_overlay 和日志 radio HUD:。
 
-No radio.log
-  Check the radio folder for the runner you actually launched. On standalone
-  setups, gta6-custom-radio.asi goes in plugins, beside the radio folder. Check
-  vise.log for loading errors.
+按键不对 / 图标缺失：检查按键绑定、controls_preset、Appearance >
+Controller icons；用完整安装包补齐主题文件。
 
-abi_mismatch in vise.log
-  Using Custom Radio 1.7.0 with VISE 0.4.0? Update the radio to 1.7.1 or newer.
-  Otherwise check the VISE version your runner loaded.
+无法在菜单重新绑定：预设会接管全部绑定；把 Controls > Controls preset 改为
+Custom 并重启。
 
-No settings row
-  On VISE 0.5.0, update Custom Radio to 1.7.3 or newer and let your save finish
-  loading. If the row is still missing, pause and look for Custom Radio Settings
-  at the lower left. Click it or press F7: it opens with the keyboard in it
-  (arrows to move, Left / Right to change, Enter to select, Tab between parts,
-  F7 or Esc to go back). Try borderless mode if you can't see it.
+设置页一直英文：正常。本 fork 只汉化了电台画面提示，VISE 的 Custom Radio
+Settings 设置页保持英文。
 
-Custom Radio Settings opens the normal Settings, or nothing
-  Custom Radio 1.9.2 or older with VISE 0.9. Update Custom Radio.
+加载时黑屏：关闭游戏，尝试在 radio.ini 设置 custom_text=0 后重启。
 
-HUD text is small or in a plain font
-  Custom Radio 1.9.2 or older with VISE 0.5 or newer. Update Custom Radio.
+输入重复触发：若 Larp/Vodka 已处理键盘输入，关闭游戏把 plugins\vise-mnk.asi
+改名为 vise-mnk.asi.off 后重启；恢复时改回。
 
-No Custom station
-  Get out of the car and back in. Check wheel: lines in radio.log and look for an
-  old gta6-fm.asi.
+反馈问题时请先保存日志再重启：电台目录的 radio.log 是本次运行日志，
+radio.log.1 保存上一次非空日志。请附上 runner、VISE、电台版本、来源、
+复现步骤和现象，截图请隐藏私人信息。不要公开 netease-cookies.txt、
+plex.txt、subsonic.ini 或任何 token。
 
-No sound
-  Check the selected source, Custom volume and the game's Media volume. For a
-  speaker, also check its own volume.
+已知限制
+--------
 
-No Local Music source
-  Put a supported song in the active profile's music folder. Wait a few seconds
-  and refresh Sources > Local Files.
+- 游戏版本索引针对 GTA VI 1.0.2.1，其他版本可能不兼容；
+- Linux / Proton 支持不完整；
+- 部分播放器可能出现短暂断音或爆音；
+- 切换电台瞬间可能听到原曲片段；
+- 链接进入的音乐文件夹支持播放，但不支持游戏内移除；
+- 控制器轮盘操作需要按住十字键左；游戏若设为“按一下打开轮盘”暂不支持；
+- 部分 runner 可能需要兼容面板而不是原生暂停菜单；
+- Spotify / Apple Music / TIDAL 已从本 fork 当前构建中移除。
 
-Two songs playing at once
-  With game audio, check both .lsix files match game version 1.0.2.1. With the
-  mod's own player, check silence_clone=1. A brief note at the start is a known
-  limitation.
+致谢与许可
+----------
 
-Black screen while loading
-  Close the game, try custom_text=0 in radio.ini and restart. This disables custom
-  station text.
+原始创意与绝大部分实现均来自以下项目与作者，本 fork 仅做增量修改：
 
-YouTube won't play
-  Check link visibility and internet access, then look for youtube: in the log.
-  Check youtube_auto_update=1, restart and retry the link.
+- mastersword64：GTA6-FM（https://github.com/mastersword64/GTA6-FM），原始
+  PS5 模组、电台轮盘方案和播放器设计；音频解码器 dr_mp3/dr_flac/dr_wav
+  （David Reid）与 stb_vorbis（Sean Barrett）也来自其项目。
+- letilav0：VISE（https://github.com/letilav0/VISE），脚本扩展与 SDK。
+- kunaiss：GTA-6-Custom-Radio-Station
+  （https://github.com/kunaiss/GTA-6-Custom-Radio-Station），PC/VISE 移植与
+  本 fork 所基于的全部功能。
+- 原项目贡献者：gcardoso93、Switchbladd、JaredWogan、Mbappinho 等，以及
+  所有测试与反馈者。
 
-Spotify isn't detected
-  Play a song and check Windows media controls. If 0x80070422 appears in the log,
-  a required service may be disabled. Check Windows' Now Playing Session Manager
-  (NPSMSvc).
+本 fork 由 bubble9um 维护，仅在上游基础上增加网易云音乐支持与中文化。
+本 fork 引入的问题请反馈到本 fork 仓库，原版问题请反馈到上游仓库。
 
-Spotify is silent after quitting
-  Play a song and check Spotify's volume and mute switch in Windows Volume Mixer.
+帮助与链接
+----------
 
-Missing progress bar or legend
-  In Appearance, check Show progress bar and Show radio controls. Check
-  enable_overlay in vise.ini. With enable_overlay=true, the mod can draw through
-  VISE. If it uses a separate window instead, try borderless or windowed mode.
-  Game-only recordings may miss that window. Check radio HUD: in the log.
-
-Wrong buttons or missing icons
-  Check your bindings, controls_preset in radio.ini and Appearance > Controller
-  icons. Use the full installer to restore missing theme files.
-
-Can't rebind in the menu
-  A controls preset owns every binding. Set Controls > Controls preset to
-  Custom and restart.
-
-New settings are missing from radio.ini
-  The mod adds them when it starts. If they're still missing, the installer ran
-  on its own and fetched the public release instead of the build you extracted.
-  Run it from the extracted folder, beside plugins and SOURCE.txt.
-
-Inputs happen twice
-  If Larp or Vodka already handles keyboard input, close the game, rename
-  plugins\vise-mnk.asi to vise-mnk.asi.off and restart. Rename it back to undo.
-
-Reporting a problem
-~~~~~~~~~~~~~~~~~~~
-
-Save the logs before restarting. In the radio folder, radio.log covers the current
-run and radio.log.1 keeps the previous non-empty log. Another restart can replace
-it. If there's no radio log, send vise.log from beside your standalone runner
-executable.
-
-Report a problem with your runner, VISE and radio versions, the source, steps and
-symptoms. For cuts or crackling, include the track and approximate time. For
-missing or overlapping UI, include a screenshot and HUD size. Remove private
-details. Never post tokens, plex.txt or subsonic.ini.
-
-KNOWN LIMITATIONS
------------------
-
-- The radio indexes target GTA VI 1.0.2.1. Other game revisions may not work.
-- Linux and Proton support is incomplete. Spotify needs a small program running next
-  to the game: see plugins\gta6-custom-radio\linux-bridge\README.txt. YouTube and
-  switching apps can behave differently.
-- Some players report brief cuts or crackling. We're investigating.
-- You may hear a moment of the original song before Custom takes over. Nearby Back
-  Country radios can lose DJ lines or swap audio with Custom when both play the
-  same recording.
-- Linked music folders support playback but not in-game removal.
-- Some runners need the alternate settings panel instead of the native pause menu.
-- Controller wheel controls need D-pad Left held down. The game's single-press
-  radio wheel option isn't supported for them yet.
-- The Spotify web player doesn't get game audio effects.
-
-CREDITS
--------
-
-This mod is a PC/VISE port of GTA6-FM by mastersword64, originally a PS5 mod:
-https://github.com/mastersword64/GTA6-FM
-
-It's built on his work: the idea, the radio-wheel approach and the music player
-design all come from GTA6-FM. The audio decoders (dr_mp3, dr_flac, dr_wav by David
-Reid, stb_vorbis by Sean Barrett) come with his project. It runs on VISE by
-letilav0:
-https://github.com/letilav0/VISE
-
-Contributors
-~~~~~~~~~~~~
-
-mastersword64
-  GTA6-FM: the original PS5 mod this is built on
-letilav0
-  VISE: the script extender and SDK the mod runs on
-kunaiss
-  GTA6 Custom Radio: the PC/VISE port
-gcardoso93
-  Song title and artist on the radio wheel, the fix for a crash after loading a
-  save, and YouTube songs that aren't downloaded yet playing again (HTTP 403),
-  with a faster start and scrubbing
-Switchbladd
-  Settings: The native Custom Radio Settings menu, control remapping, custom
-  station logos and the settings guide.
-  Controls and HUD: Direct PlayStation support, skipping and seeking on the radio
-  wheel and speakers, the controls legend, updated Now Playing panel and progress
-  bar, HUD positioning, button icons and Cyrillic fonts.
-  Music library: Managing local files and YouTube links in-game, adding music or
-  removing the current song during playback, Radio Clock, remembering the selected
-  playlist and preserving queue order.
-  Audio: Routing music (including Spotify) through the game, world radios and
-  speakers (world_genre), WMA support, the music_boost limiter, the volume curve,
-  saved volume levels and fixes for the Spotify mixer and web player.
-  Compatibility: VISE 0.4.0 and 0.5.0 support, optional VISE updates in the installer,
-  upgrade safeguards and automated compatibility tests.
-JaredWogan
-  In-game audio on runners that decode sound on their own threads, such as vodka
-Mbappinho
-  The fix for a crash when a media player hands back an empty session
-
-HELP AND LINKS
---------------
-https://github.com/kunaiss/GTA-6-Custom-Radio-Station
-https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/main/SETTINGS.md
-https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/main/docs/pause-row.md
-https://github.com/kunaiss/GTA-6-Custom-Radio-Station/issues
-
-See SOURCE.txt for the matching source. See LICENSE-NativeUI.txt and
-LICENSE-MinHook.txt for the included components.
+本 fork：https://github.com/bubble9um/GTAVI-NeteaseMusic-Custom-Radio-Station
+上游原版：https://github.com/kunaiss/GTA-6-Custom-Radio-Station
+设置参考：https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/main/SETTINGS.md
+源代码见 SOURCE.txt；第三方组件许可证见 LICENSE-NativeUI.txt 与
+LICENSE-MinHook.txt。
