@@ -42,7 +42,7 @@
 3. **添加音乐**。启动一次游戏后打开 **Pause → Custom Radio Settings → Sources → Local Files → Open Music Folder**，把歌曲放进去；也可以使用其他音乐来源。
 4. **收听**。坐进车里，在电台轮盘上选择 **Custom**。轮盘打开时，键盘 **Page Down**、手柄 **X / 方块** 切换来源；也可以设置按键方案。
 
-![自定义电台播放界面](docs/screenshot.png)
+![自定义电台播放界面](docs/screenshot-zh.png)
 
 ## 游戏内收听
 
